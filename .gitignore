@@ -1,0 +1,11 @@
+__pycache__/
+*.egg-info/
+.pytest_cache/
+runs/
+datasets/
+weights/*.pt
+*.mp4
+!docs/*.gif
+.venv/
+my_deck/
+check_*.png

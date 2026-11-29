@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chkoun Rbe7? — the Chkobba referee</title>
+<meta name="description" content="A camera referee for Tunisian Chkobba that runs in your browser. Reads the cards, counts karta, dinari, 7aya and bermila, spots every chkobba, and roasts the loser in Tounsi.">
+<meta name="theme-color" content="#c8102e">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='12' y='6' width='40' height='52' rx='6' fill='%23fff' stroke='%23c8102e' stroke-width='4'/><path d='M32 18l9 14-9 14-9-14z' fill='%23c8102e'/></svg>">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="brand" href="#" onclick="show('play');return false">
+      <span class="logo">Chkoun Rbe7?</span><span class="ar">شكون ربح؟</span>
+      <span class="tag">the Chkobba referee</span>
+    </a>
+    <nav>
+      <button data-view="teach"><span class="n">1</span>Teach</button>
+      <button data-view="check"><span class="n">2</span>Check</button>
+      <button data-view="play" class="on"><span class="n">3</span>Play</button>
+      <button data-view="how">How?</button>
+    </nav>
+  </div>
+</header>
+<div class="cambar">
+  <div class="bar">
+    <span class="status"><span class="dot" id="camDot"></span><span id="camStatus">Camera off</span></span>
+    <select id="camSelect" title="Choose camera" hidden></select>
+    <button class="btn" id="camBtn">📷 Start camera</button>
+  </div>
+</div>
+
+<main>
+  <!-- ============================ PLAY ============================ -->
+  <section class="view on" id="view-play">
+    <div>
+      <div class="stage" id="playStage">
+        <canvas id="playCanvas" width="1280" height="720"></canvas>
+        <div class="pill" id="playPill" hidden></div>
+        <div class="flash" id="flash"><span id="flashText">CHKOBBA!</span></div>
+        <div class="banner hide" id="banner"><div class="tn" id="bannerTn"></div><div class="en" id="bannerEn"></div></div>
+        <div class="empty" id="playEmpty">
+          <div>
+            <h2>Ahla w sahla! 🃏</h2>
+            <p>Prop your phone or laptop camera above the table, deal four cards, and the referee does the rest.</p>
+            <div class="row">
+              <button class="btn primary big" id="playCamBtn">📷 Play with camera</button>
+              <button class="btn big" id="demoBtn">▶ Watch a demo</button>
+            </div>
+            <div class="hint" id="playHint">First time? Teach it your deck (step 1). It takes 3 minutes.</div>
+          </div>
+        </div>
+      </div>
+      <p class="small" style="margin:10px 2px 0">📌 House rule for the camera: <b>put your card down for one second before you sweep</b>,
+        so the referee sees which card took what.</p>
+    </div>
+    <aside class="side">
+      <div class="panel">
+        <div class="score">
+          <div class="team t0" id="team0"><input id="name0" value="Am Salah" aria-label="Side 1 name"><div class="pts" id="pts0">0</div><div class="meta" id="meta0">—</div></div>
+          <div class="team t1" id="team1"><input id="name1" value="Khalti Fatma" aria-label="Side 2 name"><div class="pts" id="pts1">0</div><div class="meta" id="meta1">—</div></div>
+        </div>
+        <div class="roundline"><span id="roundInfo">No round yet</span><span>first to
+          <select id="target"><option>11</option><option>21</option></select></span></div>
+      </div>
+      <div class="panel">
+        <div class="controls">
+          <button class="btn" id="btnEnd">End round <kbd>E</kbd></button>
+          <button class="btn" id="btnUndo">Undo <kbd>U</kbd></button>
+          <button class="btn" id="btnNext">Next player <kbd>P</kbd></button>
+          <button class="btn" id="btnNew">New round <kbd>N</kbd></button>
+        </div>
+        <div class="opts">
+          <label><input type="checkbox" id="optVoice"> 🔊 Voice</label>
+          <label><input type="checkbox" id="optStrict"> Strict (missed capture = foul)</label>
+          <button class="btn ghost" id="btnStop" style="margin-left:auto;padding:4px 10px">■ Stop</button>
+        </div>
+      </div>
+      <div class="panel"><h3>What happened</h3><ul class="log" id="log"><li class="small">Moves will appear here.</li></ul></div>
+    </aside>
+  </section>
+
+  <!-- ============================ TEACH ============================ -->
+  <section class="view" id="view-teach">
+    <div>
+      <div class="stage">
+        <canvas id="teachCanvas" width="1280" height="720"></canvas>
+        <div class="prompt" id="teachPrompt" hidden>
+          <div class="glyph" id="tGlyph">7♦</div>
+          <div><div class="what">Put this card ALONE under the camera</div><div class="name" id="tName">Seven of Diamonds</div>
+            <div class="hint" id="tHint"></div></div>
+        </div>
+        <div class="saved" id="tSaved"><span id="tSavedText">Saved ✓</span></div>
+        <div class="empty" id="teachEmpty"><div>
+          <h2>Step 1 — teach it your deck</h2>
+          <p>Show each of your 40 cards once. It saves by itself when the card is still, so you only have to swap cards.
+            Works with any deck: Tunisian, French, old café cards.</p>
+          <div class="row"><button class="btn primary big" id="teachStart">📷 Start teaching</button></div>
+          <div class="hint">Tip: dark or green tablecloth, camera looking straight down.</div>
+        </div></div>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="panel">
+        <h3>Your deck</h3>
+        <div style="display:flex;justify-content:space-between"><b id="tCount">0 / 40 cards</b><span class="small" id="tNext"></span></div>
+        <div class="progress"><div id="tBar"></div></div>
+        <div class="grid40" id="grid40"></div>
+        <p class="small">Tap a card to (re)teach it.</p>
+        <div class="row">
+          <button class="btn" id="tSave">Save now <kbd>Space</kbd></button>
+          <button class="btn" id="tSkip">Skip</button>
+          <button class="btn" id="tBack">Back</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Keep it</h3>
+        <p class="small" style="margin-top:0">The deck is saved in this browser. Export it to use on another device.</p>
+        <div class="row">
+          <button class="btn" id="tExport">⬇ Export</button>
+          <label class="btn">⬆ Import<input type="file" id="tImport" accept=".json,application/json" hidden></label>
+          <button class="btn ghost" id="tClear">Clear deck</button>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ============================ CHECK ============================ -->
+  <section class="view" id="view-check">
+    <div>
+      <div class="stage">
+        <canvas id="checkCanvas" width="1280" height="720"></canvas>
+        <div class="empty" id="checkEmpty"><div>
+          <h2>Step 2 — does it read your cards?</h2>
+          <p>Spread a few cards on the table. Every card should get a <b style="color:#7be3a0">green</b> label.</p>
+          <div class="row"><button class="btn primary big" id="checkStart">📷 Check with camera</button>
+            <label class="btn big">🖼 Test a photo<input type="file" id="checkPhoto" accept="image/*" hidden></label></div>
+        </div></div>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="panel">
+        <div class="stat"><div><b id="cOk">0</b><span>recognized</span></div><div><b id="cUnsure">0</b><span>unsure</span></div><div><b id="cBad">0</b><span>problems</span></div></div>
+      </div>
+      <div class="panel legend">
+        <h3>Colours</h3>
+        <div><i style="border-color:#1c8a4a"></i>recognized</div>
+        <div><i style="border-color:#e8790c"></i>unsure: it shows its second guess</div>
+        <div><i style="border-color:#c8102e"></i>problem: the reason is written next to it</div>
+        <p class="small" style="margin:6px 0 0">Bottom-left: what counts as "card" (white) vs "table" (black).</p>
+      </div>
+      <div class="panel">
+        <h3>Card / table separation</h3>
+        <label class="opts" style="margin:0 0 8px"><input type="checkbox" id="thrAuto" checked> Automatic</label>
+        <input type="range" id="thr" min="20" max="240" value="150" disabled>
+        <p class="small" style="margin-bottom:0">Only touch this if cards are missed: lower it in a dark room, raise it if the table counts as "card".</p>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ============================ HOW ============================ -->
+  <section class="view wide" id="view-how">
+    <div class="how">
+      <div class="panel"><div class="num">1</div><h2>Teach</h2>Show your 40 cards to the camera, one at a time. It learns <i>your</i> deck, so there's no AI training and nothing to download. About 3 minutes.</div>
+      <div class="panel"><div class="num">2</div><h2>Check</h2>Spread some cards and make sure every one gets a green label. If not, the screen tells you why.</div>
+      <div class="panel"><div class="num">3</div><h2>Play</h2>Deal 4 cards and play normally. Put your card down for a second before sweeping. Press <kbd>E</kbd> when the round is over.</div>
+    </div>
+    <div class="cols2">
+      <div class="panel">
+        <h3>Camera tips (90% of success)</h3>
+        <table class="t">
+          <tr><th>✅ Do</th><th>❌ Avoid</th></tr>
+          <tr><td>Camera above the table, looking down</td><td>Filming from the side</td></tr>
+          <tr><td>Dark or green tablecloth</td><td>White table: cards disappear</td></tr>
+          <tr><td>Cards at least thumb-sized on screen</td><td>Camera too high</td></tr>
+          <tr><td>Even light</td><td>A lamp reflecting on the cards</td></tr>
+          <tr><td>Cards spread out</td><td>Cards overlapping</td></tr>
+        </table>
+        <p class="small">📱 <b>Phone as camera:</b> open this page on the phone and tap <i>Start camera</i> (it uses the back camera). Clamp the phone to a lamp, or lay a ruler across two stacks of books. The screen stays awake while playing.</p>
+      </div>
+      <div class="panel">
+        <h3>Rules it knows</h3>
+        <table class="t">
+          <tr><td><b>Karta</b></td><td>most cards (more than 20)</td></tr>
+          <tr><td><b>Dinari</b></td><td>most diamonds (more than 5)</td></tr>
+          <tr><td><b>7aya</b></td><td>the seven of diamonds</td></tr>
+          <tr><td><b>Bermila</b></td><td>most sevens; if tied, most sixes</td></tr>
+          <tr><td><b>Chkobba</b></td><td>+1 for clearing the table, except with the very last card</td></tr>
+        </table>
+        <p class="small">A card takes one card of the same value, or several that add up to it (K=10, Q=9, J=8). A single card of the same value has priority. Leftovers go to the last player who captured. Playing 2 vs 2? Write the team names on each side.</p>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <h3>How it sees</h3>
+      <p style="margin-top:0">Each frame, it looks for bright card-shaped rectangles on the darker table, flattens each one, and compares it with the pictures from Teach: the whole card, the corner index (rank + suit) and the colours. A card that was already captured can't be back on the table, which helps with look-alikes. A move is only counted once the table has been stable for about half a second, so a hand passing over doesn't fool it. Everything runs on your device and no picture leaves the browser.</p>
+      <p class="small" style="margin-bottom:0">Open source · Python version with tests and benchmarks on GitHub: <b>chkoun-rbe7</b></p>
+    </div>
+  </section>
+</main>
+<footer>Chkoun Rbe7? · made in Tunisia 🇹🇳 · Yezzi m'el 7ke, ijew nal3bou.</footer>
+<div class="toast hide" id="toast"></div>
+<video id="video" playsinline muted hidden></video>
+<script>/*ENGINE*/</script>
+<script>/*VISION*/</script>
+<script>/*SYNTH*/</script>
+<script>/*UI*/</script>
+</body>
+</html>

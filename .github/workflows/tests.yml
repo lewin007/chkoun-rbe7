@@ -1,0 +1,19 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: |
+          pip install -e ".[dev]"
+          pip uninstall -y opencv-python && pip install opencv-python-headless
+      - run: pytest -q
+      - run: python -m chkobba.bench --games 20 --rates 0.1
+      - run: node web/test/engine.test.js

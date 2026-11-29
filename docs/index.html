@@ -1,0 +1,1800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chkoun Rbe7? — the Chkobba referee</title>
+<meta name="description" content="A camera referee for Tunisian Chkobba that runs in your browser. Reads the cards, counts karta, dinari, 7aya and bermila, spots every chkobba, and roasts the loser in Tounsi.">
+<meta name="theme-color" content="#c8102e">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='12' y='6' width='40' height='52' rx='6' fill='%23fff' stroke='%23c8102e' stroke-width='4'/><path d='M32 18l9 14-9 14-9-14z' fill='%23c8102e'/></svg>">
+<style>:root {
+  --red: #c8102e; --red-d: #8f0b20; --cream: #f7f1e6; --paper: #fffdf8; --ink: #1f1b17; --muted: #6e645a;
+  --line: #e7dccb; --green: #1c8a4a; --gold: #e3a21a; --orange: #e8790c; --felt: #0f4f2e;
+  --radius: 14px; --shadow: 0 1px 2px rgba(40,25,10,.06), 0 6px 20px rgba(40,25,10,.07);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--cream); color: var(--ink);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+button, select, input { font: inherit; color: inherit; }
+a { color: var(--red); }
+
+/* ---------- header ---------- */
+header {
+  background: var(--red); color: #fff; position: sticky; top: 0; z-index: 20;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(255,255,255,.09) 0 2px, transparent 3px),
+    repeating-conic-gradient(from 22.5deg, rgba(255,255,255,.05) 0 45deg, transparent 0 90deg);
+  background-size: 22px 22px, 44px 44px;
+  box-shadow: 0 2px 10px rgba(80,0,10,.25);
+}
+.bar { max-width: 1280px; margin: 0 auto; padding: 10px 18px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.brand { display: flex; align-items: baseline; gap: 10px; margin-right: auto; text-decoration: none; color: #fff; }
+.brand .logo { font: 800 26px/1 Georgia, "Times New Roman", serif; letter-spacing: .5px; }
+.brand .ar { font: 600 20px/1 "Noto Naskh Arabic", "Geeza Pro", "Arabic Typesetting", serif; opacity: .9; }
+.brand .tag { font-size: 12px; opacity: .8; letter-spacing: .3px; }
+nav { display: flex; gap: 4px; background: rgba(0,0,0,.18); padding: 4px; border-radius: 999px; }
+nav button { white-space: nowrap; border: 0; background: transparent; color: #fff; padding: 7px 14px; border-radius: 999px; cursor: pointer; font-weight: 600; }
+nav button.on { background: #fff; color: var(--red); }
+nav button .n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
+  background: rgba(255,255,255,.25); font-size: 11px; margin-right: 6px; }
+nav button.on .n { background: var(--red); color: #fff; }
+
+.cambar { background: var(--paper); border-bottom: 1px solid var(--line); }
+.cambar .bar { padding: 8px 18px; gap: 10px; font-size: 14px; }
+.cambar .status { color: var(--muted); margin-right: auto; display: flex; align-items: center; gap: 8px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #bbb; display: inline-block; }
+.dot.live { background: #18a957; box-shadow: 0 0 0 4px rgba(24,169,87,.18); }
+
+/* ---------- buttons ---------- */
+.btn { border: 1px solid var(--line); background: #fff; padding: 8px 14px; border-radius: 10px; cursor: pointer; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 8px; transition: transform .06s, background .15s; }
+.btn:hover { background: #fff8ee; }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+.btn.primary:hover { background: var(--red-d); }
+.btn.big { padding: 13px 22px; font-size: 17px; border-radius: 12px; }
+.btn.ghost { background: transparent; }
+.btn:disabled { opacity: .45; cursor: default; }
+kbd { font: 600 11px ui-monospace, Menlo, monospace; background: #f1e9dc; border: 1px solid #e0d3bf; border-bottom-width: 2px;
+  padding: 1px 5px; border-radius: 4px; color: #5b4f43; }
+select { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: #fff; max-width: 220px; }
+
+/* ---------- layout ---------- */
+main { max-width: 1280px; margin: 0 auto; padding: 18px; }
+.view { display: none; }
+.view.on { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+.view.wide.on { display: block; }
+@media (max-width: 900px) {
+  .view.on { grid-template-columns: 1fr; }
+  .brand .tag { display: none; }
+  main { padding: 10px; }
+  .bar { padding: 8px 10px; gap: 8px; }
+  nav { width: 100%; }
+  nav button { flex: 1; padding: 6px 4px; font-size: 13px; white-space: nowrap; }
+  nav button .n { width: 16px; height: 16px; margin-right: 4px; }
+  .brand .logo { font-size: 22px; }
+  .banner { left: 6px; right: 6px; bottom: 6px; padding: 6px 10px; }
+  .banner .tn { font-size: 14px; } .banner .en { font-size: 11px; }
+  .empty h2 { font-size: 20px; } .empty p { font-size: 13px; margin-bottom: 10px; }
+  .btn.big { padding: 10px 14px; font-size: 15px; }
+  .prompt { padding: 6px 8px; gap: 8px; } .prompt .glyph { width: 44px; height: 56px; font-size: 26px; }
+  .prompt .name { font-size: 16px; }
+}
+
+.stage { position: relative; background: var(--felt); border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 9;
+  box-shadow: var(--shadow), inset 0 0 0 1px rgba(0,0,0,.2); }
+.stage canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #e9f3ec; padding: 20px;
+  background: radial-gradient(ellipse at center, rgba(255,255,255,.06), transparent 70%); }
+.empty h2 { font: 700 26px/1.2 Georgia, serif; margin: 0 0 6px; color: #fff; }
+.empty p { margin: 0 auto 18px; max-width: 460px; opacity: .85; }
+.empty .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.empty .hint { margin-top: 14px; font-size: 13px; opacity: .7; }
+
+.banner { position: absolute; left: 12px; right: 12px; bottom: 12px; background: rgba(20,14,10,.82); color: #fff; border-radius: 12px;
+  padding: 10px 14px; border-left: 5px solid var(--red); backdrop-filter: blur(4px); transition: opacity .3s, transform .3s; }
+.banner.hide { opacity: 0; transform: translateY(8px); pointer-events: none; }
+.banner .tn { font-weight: 700; font-size: 18px; color: #ffd36a; }
+.banner .en { font-size: 13px; opacity: .8; }
+.flash { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.flash span { font: 900 clamp(40px, 9vw, 110px)/1 Georgia, serif; color: #fff; letter-spacing: 2px;
+  text-shadow: 0 0 0 var(--red), 4px 4px 0 var(--red), 8px 8px 0 rgba(0,0,0,.35); opacity: 0; transform: scale(.6) rotate(-4deg); }
+.flash.go span { animation: pop 1.6s ease-out; }
+@keyframes pop { 0% { opacity: 0; transform: scale(.5) rotate(-8deg); } 15% { opacity: 1; transform: scale(1.12) rotate(-3deg); }
+  30% { transform: scale(1) rotate(-3deg); } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(1.05) rotate(-3deg); } }
+.pill { position: absolute; top: 12px; left: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; padding: 4px 10px;
+  border-radius: 999px; }
+
+/* ---------- side panels ---------- */
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
+.panel + .panel { margin-top: 14px; }
+.panel h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
+.side { display: flex; flex-direction: column; gap: 14px; }
+.side .panel + .panel { margin-top: 0; }
+
+.score { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.team { border-radius: 12px; padding: 12px; background: #fff; border: 1px solid var(--line); position: relative; }
+.team.t0 { border-top: 5px solid var(--red); }
+.team.t1 { border-top: 5px solid var(--ink); }
+.team input { width: 100%; border: 0; background: transparent; font-weight: 700; padding: 0; outline: none; }
+.team input:focus { background: #fff6e8; }
+.team .pts { font: 800 52px/1 Georgia, serif; margin: 6px 0 4px; }
+.team .meta { font-size: 12px; color: var(--muted); }
+.team.turn::after { content: "TURN"; position: absolute; top: -11px; right: 10px; background: var(--gold); color: #3a2600; font-size: 10px;
+  font-weight: 800; padding: 2px 7px; border-radius: 999px; letter-spacing: .6px; }
+.roundline { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-top: 10px; }
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.controls .btn { justify-content: space-between; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; font-size: 14px; }
+.opts label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+
+.log { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; font-size: 13px; }
+.log li { padding: 6px 0; border-bottom: 1px dashed var(--line); display: flex; gap: 8px; }
+.log li:last-child { border: 0; }
+.log .k { flex: none; font-size: 10px; font-weight: 800; text-transform: uppercase; padding: 2px 6px; border-radius: 6px; height: fit-content;
+  background: #eee6d8; color: #5d5246; min-width: 62px; text-align: center; }
+.log .k.chkobba, .log .k.game_end { background: var(--red); color: #fff; }
+.log .k.foul { background: #2b2b2b; color: #fff; }
+.log .k.missed, .log .k.seven { background: var(--gold); color: #3a2600; }
+.log .k.capture { background: #d8efe0; color: #135e33; }
+.log .k.round_end, .log .k.round_start { background: #dfe8f5; color: #1e3f6e; }
+
+/* ---------- teach ---------- */
+.prompt { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; align-items: center; gap: 14px; background: rgba(255,253,248,.95);
+  border-radius: 12px; padding: 10px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.25); }
+.prompt .glyph { font: 800 40px/1 Georgia, serif; width: 64px; height: 78px; display: grid; place-items: center; border-radius: 8px; background: #fff;
+  border: 1px solid var(--line); flex: none; }
+.prompt .glyph.red { color: var(--red); }
+.prompt .what { font-size: 13px; color: var(--muted); }
+.prompt .name { font: 700 21px/1.2 Georgia, serif; }
+.prompt .hint { font-size: 14px; color: var(--orange); font-weight: 600; min-height: 1.2em; }
+.saved { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.saved span { background: var(--green); color: #fff; font-weight: 800; padding: 10px 18px; border-radius: 999px; font-size: 20px; opacity: 0; }
+.saved.go span { animation: fade 0.9s ease-out; }
+@keyframes fade { 0% { opacity: 0; transform: scale(.8);} 20% { opacity: 1; transform: scale(1);} 80% { opacity: 1;} 100% { opacity: 0; } }
+.progress { height: 10px; background: #efe5d5; border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+.progress div { height: 100%; background: linear-gradient(90deg, var(--red), #e5482f); width: 0; transition: width .3s; }
+.grid40 { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.slot { aspect-ratio: 2 / 3; border-radius: 4px; background: #f3ecdf; border: 1px solid var(--line); display: grid; place-items: center;
+  font: 700 11px/1 Georgia, serif; cursor: pointer; overflow: hidden; position: relative; color: #9a8f82; padding: 0; }
+.slot.red { color: #d88a95; }
+.slot img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+.slot.cur { outline: 3px solid var(--gold); outline-offset: 1px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.small { font-size: 13px; color: var(--muted); }
+
+/* ---------- check ---------- */
+.legend { display: grid; gap: 6px; font-size: 14px; }
+.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 3px solid; margin-right: 8px; vertical-align: -2px; }
+.stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.stat div { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 4px; }
+.stat b { display: block; font: 800 26px/1.1 Georgia, serif; }
+.stat span { font-size: 12px; color: var(--muted); }
+input[type=range] { width: 100%; accent-color: var(--red); }
+
+/* ---------- how ---------- */
+.how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.how .panel h2 { font: 700 20px/1.2 Georgia, serif; margin: 6px 0 8px; }
+.how .num { width: 34px; height: 34px; border-radius: 50%; background: var(--red); color: #fff; display: grid; place-items: center; font-weight: 800; }
+.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.t td, table.t th { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.t th { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+@media (max-width: 900px) { .how, .cols2 { grid-template-columns: 1fr; } }
+footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px; }
+
+.toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px;
+  border-radius: 10px; font-size: 14px; z-index: 50; box-shadow: 0 6px 20px rgba(0,0,0,.3); max-width: 92vw; }
+.toast.hide { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="brand" href="#" onclick="show('play');return false">
+      <span class="logo">Chkoun Rbe7?</span><span class="ar">شكون ربح؟</span>
+      <span class="tag">the Chkobba referee</span>
+    </a>
+    <nav>
+      <button data-view="teach"><span class="n">1</span>Teach</button>
+      <button data-view="check"><span class="n">2</span>Check</button>
+      <button data-view="play" class="on"><span class="n">3</span>Play</button>
+      <button data-view="how">How?</button>
+    </nav>
+  </div>
+</header>
+<div class="cambar">
+  <div class="bar">
+    <span class="status"><span class="dot" id="camDot"></span><span id="camStatus">Camera off</span></span>
+    <select id="camSelect" title="Choose camera" hidden></select>
+    <button class="btn" id="camBtn">📷 Start camera</button>
+  </div>
+</div>
+
+<main>
+  <!-- ============================ PLAY ============================ -->
+  <section class="view on" id="view-play">
+    <div>
+      <div class="stage" id="playStage">
+        <canvas id="playCanvas" width="1280" height="720"></canvas>
+        <div class="pill" id="playPill" hidden></div>
+        <div class="flash" id="flash"><span id="flashText">CHKOBBA!</span></div>
+        <div class="banner hide" id="banner"><div class="tn" id="bannerTn"></div><div class="en" id="bannerEn"></div></div>
+        <div class="empty" id="playEmpty">
+          <div>
+            <h2>Ahla w sahla! 🃏</h2>
+            <p>Prop your phone or laptop camera above the table, deal four cards, and the referee does the rest.</p>
+            <div class="row">
+              <button class="btn primary big" id="playCamBtn">📷 Play with camera</button>
+              <button class="btn big" id="demoBtn">▶ Watch a demo</button>
+            </div>
+            <div class="hint" id="playHint">First time? Teach it your deck (step 1). It takes 3 minutes.</div>
+          </div>
+        </div>
+      </div>
+      <p class="small" style="margin:10px 2px 0">📌 House rule for the camera: <b>put your card down for one second before you sweep</b>,
+        so the referee sees which card took what.</p>
+    </div>
+    <aside class="side">
+      <div class="panel">
+        <div class="score">
+          <div class="team t0" id="team0"><input id="name0" value="Am Salah" aria-label="Side 1 name"><div class="pts" id="pts0">0</div><div class="meta" id="meta0">—</div></div>
+          <div class="team t1" id="team1"><input id="name1" value="Khalti Fatma" aria-label="Side 2 name"><div class="pts" id="pts1">0</div><div class="meta" id="meta1">—</div></div>
+        </div>
+        <div class="roundline"><span id="roundInfo">No round yet</span><span>first to
+          <select id="target"><option>11</option><option>21</option></select></span></div>
+      </div>
+      <div class="panel">
+        <div class="controls">
+          <button class="btn" id="btnEnd">End round <kbd>E</kbd></button>
+          <button class="btn" id="btnUndo">Undo <kbd>U</kbd></button>
+          <button class="btn" id="btnNext">Next player <kbd>P</kbd></button>
+          <button class="btn" id="btnNew">New round <kbd>N</kbd></button>
+        </div>
+        <div class="opts">
+          <label><input type="checkbox" id="optVoice"> 🔊 Voice</label>
+          <label><input type="checkbox" id="optStrict"> Strict (missed capture = foul)</label>
+          <button class="btn ghost" id="btnStop" style="margin-left:auto;padding:4px 10px">■ Stop</button>
+        </div>
+      </div>
+      <div class="panel"><h3>What happened</h3><ul class="log" id="log"><li class="small">Moves will appear here.</li></ul></div>
+    </aside>
+  </section>
+
+  <!-- ============================ TEACH ============================ -->
+  <section class="view" id="view-teach">
+    <div>
+      <div class="stage">
+        <canvas id="teachCanvas" width="1280" height="720"></canvas>
+        <div class="prompt" id="teachPrompt" hidden>
+          <div class="glyph" id="tGlyph">7♦</div>
+          <div><div class="what">Put this card ALONE under the camera</div><div class="name" id="tName">Seven of Diamonds</div>
+            <div class="hint" id="tHint"></div></div>
+        </div>
+        <div class="saved" id="tSaved"><span id="tSavedText">Saved ✓</span></div>
+        <div class="empty" id="teachEmpty"><div>
+          <h2>Step 1 — teach it your deck</h2>
+          <p>Show each of your 40 cards once. It saves by itself when the card is still, so you only have to swap cards.
+            Works with any deck: Tunisian, French, old café cards.</p>
+          <div class="row"><button class="btn primary big" id="teachStart">📷 Start teaching</button></div>
+          <div class="hint">Tip: dark or green tablecloth, camera looking straight down.</div>
+        </div></div>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="panel">
+        <h3>Your deck</h3>
+        <div style="display:flex;justify-content:space-between"><b id="tCount">0 / 40 cards</b><span class="small" id="tNext"></span></div>
+        <div class="progress"><div id="tBar"></div></div>
+        <div class="grid40" id="grid40"></div>
+        <p class="small">Tap a card to (re)teach it.</p>
+        <div class="row">
+          <button class="btn" id="tSave">Save now <kbd>Space</kbd></button>
+          <button class="btn" id="tSkip">Skip</button>
+          <button class="btn" id="tBack">Back</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Keep it</h3>
+        <p class="small" style="margin-top:0">The deck is saved in this browser. Export it to use on another device.</p>
+        <div class="row">
+          <button class="btn" id="tExport">⬇ Export</button>
+          <label class="btn">⬆ Import<input type="file" id="tImport" accept=".json,application/json" hidden></label>
+          <button class="btn ghost" id="tClear">Clear deck</button>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ============================ CHECK ============================ -->
+  <section class="view" id="view-check">
+    <div>
+      <div class="stage">
+        <canvas id="checkCanvas" width="1280" height="720"></canvas>
+        <div class="empty" id="checkEmpty"><div>
+          <h2>Step 2 — does it read your cards?</h2>
+          <p>Spread a few cards on the table. Every card should get a <b style="color:#7be3a0">green</b> label.</p>
+          <div class="row"><button class="btn primary big" id="checkStart">📷 Check with camera</button>
+            <label class="btn big">🖼 Test a photo<input type="file" id="checkPhoto" accept="image/*" hidden></label></div>
+        </div></div>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="panel">
+        <div class="stat"><div><b id="cOk">0</b><span>recognized</span></div><div><b id="cUnsure">0</b><span>unsure</span></div><div><b id="cBad">0</b><span>problems</span></div></div>
+      </div>
+      <div class="panel legend">
+        <h3>Colours</h3>
+        <div><i style="border-color:#1c8a4a"></i>recognized</div>
+        <div><i style="border-color:#e8790c"></i>unsure: it shows its second guess</div>
+        <div><i style="border-color:#c8102e"></i>problem: the reason is written next to it</div>
+        <p class="small" style="margin:6px 0 0">Bottom-left: what counts as "card" (white) vs "table" (black).</p>
+      </div>
+      <div class="panel">
+        <h3>Card / table separation</h3>
+        <label class="opts" style="margin:0 0 8px"><input type="checkbox" id="thrAuto" checked> Automatic</label>
+        <input type="range" id="thr" min="20" max="240" value="150" disabled>
+        <p class="small" style="margin-bottom:0">Only touch this if cards are missed: lower it in a dark room, raise it if the table counts as "card".</p>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ============================ HOW ============================ -->
+  <section class="view wide" id="view-how">
+    <div class="how">
+      <div class="panel"><div class="num">1</div><h2>Teach</h2>Show your 40 cards to the camera, one at a time. It learns <i>your</i> deck, so there's no AI training and nothing to download. About 3 minutes.</div>
+      <div class="panel"><div class="num">2</div><h2>Check</h2>Spread some cards and make sure every one gets a green label. If not, the screen tells you why.</div>
+      <div class="panel"><div class="num">3</div><h2>Play</h2>Deal 4 cards and play normally. Put your card down for a second before sweeping. Press <kbd>E</kbd> when the round is over.</div>
+    </div>
+    <div class="cols2">
+      <div class="panel">
+        <h3>Camera tips (90% of success)</h3>
+        <table class="t">
+          <tr><th>✅ Do</th><th>❌ Avoid</th></tr>
+          <tr><td>Camera above the table, looking down</td><td>Filming from the side</td></tr>
+          <tr><td>Dark or green tablecloth</td><td>White table: cards disappear</td></tr>
+          <tr><td>Cards at least thumb-sized on screen</td><td>Camera too high</td></tr>
+          <tr><td>Even light</td><td>A lamp reflecting on the cards</td></tr>
+          <tr><td>Cards spread out</td><td>Cards overlapping</td></tr>
+        </table>
+        <p class="small">📱 <b>Phone as camera:</b> open this page on the phone and tap <i>Start camera</i> (it uses the back camera). Clamp the phone to a lamp, or lay a ruler across two stacks of books. The screen stays awake while playing.</p>
+      </div>
+      <div class="panel">
+        <h3>Rules it knows</h3>
+        <table class="t">
+          <tr><td><b>Karta</b></td><td>most cards (more than 20)</td></tr>
+          <tr><td><b>Dinari</b></td><td>most diamonds (more than 5)</td></tr>
+          <tr><td><b>7aya</b></td><td>the seven of diamonds</td></tr>
+          <tr><td><b>Bermila</b></td><td>most sevens; if tied, most sixes</td></tr>
+          <tr><td><b>Chkobba</b></td><td>+1 for clearing the table, except with the very last card</td></tr>
+        </table>
+        <p class="small">A card takes one card of the same value, or several that add up to it (K=10, Q=9, J=8). A single card of the same value has priority. Leftovers go to the last player who captured. Playing 2 vs 2? Write the team names on each side.</p>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <h3>How it sees</h3>
+      <p style="margin-top:0">Each frame, it looks for bright card-shaped rectangles on the darker table, flattens each one, and compares it with the pictures from Teach: the whole card, the corner index (rank + suit) and the colours. A card that was already captured can't be back on the table, which helps with look-alikes. A move is only counted once the table has been stable for about half a second, so a hand passing over doesn't fool it. Everything runs on your device and no picture leaves the browser.</p>
+      <p class="small" style="margin-bottom:0">Open source · Python version with tests and benchmarks on GitHub: <b>chkoun-rbe7</b></p>
+    </div>
+  </section>
+</main>
+<footer>Chkoun Rbe7? · made in Tunisia 🇹🇳 · Yezzi m'el 7ke, ijew nal3bou.</footer>
+<div class="toast hide" id="toast"></div>
+<video id="video" playsinline muted hidden></video>
+<script>/* ============================================================
+   Chkobba engine: cards, rules, scoring, game, tracker, referee,
+   commentator, bots.  (Port of the Python package.)
+   ============================================================ */
+"use strict";
+
+// ---------------------------------------------------------------- RNG
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+class RNG {
+  constructor(seed) { this.r = mulberry32(seed >>> 0); }
+  random() { return this.r(); }
+  uniform(a, b) { return a + (b - a) * this.r(); }
+  int(a, b) { return a + Math.floor(this.r() * (b - a + 1)); }
+  choice(arr) { return arr[Math.floor(this.r() * arr.length)]; }
+  shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+}
+
+// ---------------------------------------------------------------- cards
+// Tunisian deck: French deck without 8, 9, 10 -> 40 cards. Labels like "7D".
+const RANKS = ["A", "2", "3", "4", "5", "6", "7", "J", "Q", "K"];
+const RANK_VALUE = { A: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, J: 8, Q: 9, K: 10 };
+const VALUE_RANK = Object.fromEntries(Object.entries(RANK_VALUE).map(([r, v]) => [v, r]));
+const SUITS = ["D", "H", "C", "S"];
+const SUIT_SYM = { D: "♦\uFE0E", H: "♥\uFE0E", C: "♣\uFE0E", S: "♠\uFE0E", "?": "?" };   // \uFE0E: text glyph, not emoji
+const DECK = SUITS.flatMap(s => RANKS.map(r => r + s));
+
+const rankOf = c => c.slice(0, -1);
+const suitOf = c => c.slice(-1);
+const valueOf = c => RANK_VALUE[rankOf(c)];
+const isDinari = c => suitOf(c) === "D";
+const is7aya = c => c === "7D";
+const pretty = c => rankOf(c) + SUIT_SYM[suitOf(c)];
+const sortCards = cs => [...cs].sort((a, b) => valueOf(a) - valueOf(b) || suitOf(a).localeCompare(suitOf(b)));
+const cardsStr = cs => (cs.length ? sortCards(cs).map(pretty).join(" ") : "—");
+const setKey = cs => [...cs].sort().join(",");
+
+// ---------------------------------------------------------------- rules
+function captureOptions(card, table) {
+  const t = sortCards(table), v = valueOf(card);
+  const singles = t.filter(x => valueOf(x) === v).map(x => [x]);
+  if (singles.length) return singles;           // single card of same value has priority
+  const out = [], n = t.length;
+  for (let m = 1; m < (1 << n); m++) {
+    let cnt = 0, sum = 0; const sub = [];
+    for (let i = 0; i < n; i++) if (m & (1 << i)) { cnt++; sum += valueOf(t[i]); sub.push(t[i]); }
+    if (cnt >= 2 && sum === v) out.push(sub);
+  }
+  return out;
+}
+function checkCapture(card, table, taken) {
+  if (!taken.length) return [true, ""];
+  const missing = taken.filter(c => !table.includes(c));
+  if (missing.length) return [false, `took cards that were not on the table: ${cardsStr(missing)}`];
+  const total = taken.reduce((s, c) => s + valueOf(c), 0);
+  if (taken.length === 1) return total === valueOf(card) ? [true, ""] : [false, `${pretty(card)} cannot take ${pretty(taken[0])}`];
+  if (table.some(t => valueOf(t) === valueOf(card))) return [false, `a single ${rankOf(card)} was on the table, it had priority`];
+  if (total !== valueOf(card)) return [false, `cards add up to ${total}, not ${valueOf(card)}`];
+  return [true, ""];
+}
+function bestCapture(card, table) {
+  const opts = captureOptions(card, table);
+  if (!opts.length) return [];
+  const score = o => [o.length === table.length ? 1 : 0, o.some(is7aya) ? 1 : 0, o.filter(isDinari).length,
+    o.filter(c => rankOf(c) === "7").length, o.length];
+  return opts.reduce((best, o) => {
+    const a = score(o), b = score(best);
+    for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) return a[i] > b[i] ? o : best; }
+    return best;
+  });
+}
+
+// ---------------------------------------------------------------- scoring
+function scoreRound(piles, chkobbas) {
+  const out = [0, 1].map(t => ({ karta: 0, dinari: 0, "7aya": 0, bermila: 0, chkobba: chkobbas[t] }));
+  const winner = (a, b) => (a > b ? 0 : b > a ? 1 : null);
+  let w = winner(piles[0].length, piles[1].length); if (w !== null) out[w].karta = 1;
+  const cnt = (t, f) => piles[t].filter(f).length;
+  w = winner(cnt(0, isDinari), cnt(1, isDinari)); if (w !== null) out[w].dinari = 1;
+  for (const t of [0, 1]) if (piles[t].some(is7aya)) out[t]["7aya"] = 1;
+  const r = x => c => rankOf(c) === x;
+  w = winner(cnt(0, r("7")), cnt(1, r("7")));
+  if (w === null) w = winner(cnt(0, r("6")), cnt(1, r("6")));
+  if (w !== null) out[w].bermila = 1;
+  for (const o of out) o.total = o.karta + o.dinari + o["7aya"] + o.bermila + o.chkobba;
+  return out;
+}
+
+// ---------------------------------------------------------------- game
+const E = (kind, o = {}) => ({ kind, player: null, card: null, taken: [], detail: "", data: {}, ...o });
+function evStr(e, names) {
+  const who = e.player !== null && e.player !== undefined ? (names ? names[e.player] : `P${e.player + 1}`) + " " : "";
+  let s = `${who}`;
+  if (e.card) s += pretty(e.card) + " ";
+  if (e.taken && e.taken.length) s += `takes ${cardsStr(e.taken)} `;
+  if (e.detail) s += `— ${e.detail}`;
+  return s.trim();
+}
+
+const GAME_STATE = ["table", "piles", "chkobbas", "lastCapturer", "lastChkobbaTeam", "currentPlayer",
+  "roundActive", "scores", "roundNo", "firstPlayer", "over"];
+
+class Game {
+  constructor({ nPlayers = 2, target = 11, strict = false, lastCardChkobbaCounts = false, names = null } = {}) {
+    this.n = nPlayers; this.target = target; this.strict = strict; this.lastCardCounts = lastCardChkobbaCounts;
+    this.names = names || Array.from({ length: nPlayers }, (_, i) => `Player ${i + 1}`);
+    this.scores = [0, 0]; this.roundNo = 0; this.firstPlayer = 0; this.over = false; this.history = [];
+    this._reset(); this.roundActive = false;
+  }
+  teamOf(p) { return p % 2; }
+  teamName(t) { return this.n === 2 ? this.names[t] : `${this.names[t]} & ${this.names[t + 2]}`; }
+  _reset() {
+    this.table = []; this.piles = [[], []]; this.chkobbas = [0, 0]; this.lastCapturer = null;
+    this.lastChkobbaTeam = null; this.currentPlayer = this.firstPlayer; this.roundActive = true;
+  }
+  _snap() {
+    const s = {}; for (const k of GAME_STATE) s[k] = this[k];
+    this.history.push(JSON.stringify(s)); if (this.history.length > 60) this.history.shift();
+  }
+  undo() { if (!this.history.length) return false; Object.assign(this, JSON.parse(this.history.pop())); return true; }
+  get captured() { return new Set(this.roundActive ? [...this.piles[0], ...this.piles[1]] : []); }
+
+  startRound(cards) {
+    this._snap(); this._reset(); this.roundNo++; this.table = [...cards];
+    return [E("round_start", { detail: `round ${this.roundNo}: table ${cardsStr(this.table)}` })];
+  }
+  play(card, taken = [], player = null) {
+    if (!this.roundActive) return [E("info", { detail: "no round in progress" })];
+    this._snap();
+    if (player === null || player === undefined) player = this.currentPlayer;
+    const team = this.teamOf(player), ev = [], before = [...this.table];
+    taken = sortCards(taken);
+    this.lastChkobbaTeam = null;
+    if (taken.length) {
+      const [ok, why] = checkCapture(card, before, taken);
+      if (!ok) ev.push(E("foul", { player, card, taken, detail: why }));
+      this.table = this.table.filter(c => !taken.includes(c));
+      this.piles[team].push(card, ...taken); this.lastCapturer = team;
+      let e = E("capture", { player, card, taken });
+      if (!this.table.length) { this.chkobbas[team]++; this.lastChkobbaTeam = team; e = E("chkobba", { player, card, taken, data: { team } }); }
+      ev.push(e);
+      if ([card, ...taken].some(is7aya)) ev.push(E("7aya", { player, card, taken }));
+    } else {
+      const poss = bestCapture(card, before);
+      this.table.push(card); ev.push(E("drop", { player, card }));
+      if (poss.length) {
+        const clears = poss.length === before.length;
+        ev.push(E(this.strict ? "foul" : "missed", { player, card, taken: poss,
+          detail: clears ? "could have made a CHKOBBA" : `could have taken ${cardsStr(poss)}`, data: { chkobba: clears } }));
+      }
+    }
+    this.currentPlayer = (player + 1) % this.n;
+    return ev;
+  }
+  endRound() {
+    if (!this.roundActive) return [];
+    this._snap(); const ev = [];
+    if (this.lastChkobbaTeam !== null && !this.lastCardCounts) {   // chkobba with the last card doesn't count
+      this.chkobbas[this.lastChkobbaTeam]--; ev.push(E("info", { detail: "last-card chkobba doesn't count" }));
+    }
+    if (this.table.length && this.lastCapturer !== null) {
+      this.piles[this.lastCapturer].push(...this.table);
+      ev.push(E("info", { detail: `${this.teamName(this.lastCapturer)} sweeps the leftovers ${cardsStr(this.table)}` }));
+      this.table = [];
+    }
+    const b = scoreRound(this.piles, this.chkobbas);
+    this.scores = [this.scores[0] + b[0].total, this.scores[1] + b[1].total];
+    this.roundActive = false; this.firstPlayer = (this.firstPlayer + 1) % this.n;
+    ev.push(E("round_end", { detail: this.scoreLine(), data: { breakdown: b } }));
+    const [a, c] = this.scores;
+    if (Math.max(a, c) >= this.target && a !== c) {
+      this.over = true; const winner = a > c ? 0 : 1;
+      ev.push(E("game_end", { detail: `${this.teamName(winner)} wins ${Math.max(a, c)}-${Math.min(a, c)}`, data: { winner, loser: 1 - winner } }));
+    }
+    return ev;
+  }
+  scoreLine() { return `${this.teamName(0)} ${this.scores[0]} – ${this.scores[1]} ${this.teamName(1)}`; }
+}
+
+// ---------------------------------------------------------------- tracker + referee
+class TableTracker {
+  // a card is "on the table" if seen in >= minRatio of the last `window` frames;
+  // a new table state is reported once it holds for `hold` frames
+  constructor(window = 15, minRatio = 0.4, hold = 8) { Object.assign(this, { window, minRatio, hold }); this.reset(); }
+  reset() { this.frames = []; this.stableKey = null; this.candKey = null; this.count = 0; }
+  voted() {
+    if (!this.frames.length) return [];
+    const counts = new Map();
+    for (const f of this.frames) for (const c of f) counts.set(c, (counts.get(c) || 0) + 1);
+    const need = this.minRatio * this.frames.length;
+    return [...counts].filter(([, n]) => n >= need).map(([c]) => c).sort();
+  }
+  update(cards) {
+    this.frames.push([...cards]); if (this.frames.length > this.window) this.frames.shift();
+    if (this.frames.length < this.window) return null;
+    const v = this.voted(), key = setKey(v);
+    if (key === this.candKey) this.count++; else { this.candKey = key; this.count = 1; }
+    if (this.count >= this.hold && key !== this.stableKey) { this.stableKey = key; return v; }
+    return null;
+  }
+}
+
+class Referee {
+  // house rule: put your card down before sweeping, so we know which card captured
+  constructor(game, initial = 4) { this.game = game; this.initial = initial; this.view = []; this.pending = null; this.pendingPlayer = null; }
+  _commit() {
+    if (this.pending === null) return [];
+    const c = this.pending, p = this.pendingPlayer; this.pending = this.pendingPlayer = null;
+    return this.game.play(c, [], p);
+  }
+  onState(state) {
+    const g = this.game, ev = [];
+    const vs = new Set(this.view), ss = new Set(state);
+    const added = state.filter(c => !vs.has(c)), removed = this.view.filter(c => !ss.has(c));
+    if (!g.roundActive) {
+      if (!g.over && state.length === this.initial) { ev.push(...g.startRound(state)); this.view = [...state]; }
+      return ev;
+    }
+    if (removed.length) {
+      if (this.pending !== null && removed.includes(this.pending)) {
+        const taken = removed.filter(c => c !== this.pending), c = this.pending, p = this.pendingPlayer;
+        this.pending = this.pendingPlayer = null;
+        if (taken.length) ev.push(...g.play(c, taken, p));
+        else if (added.length === 1) {            // same spot, different card: the first read was wrong
+          this.pending = added[0]; this.pendingPlayer = p; this.view = [...state]; return ev;
+        } else ev.push(E("foul", { player: p, card: c, detail: "took the card back!" }));
+      } else {
+        ev.push(...this._commit());
+        ev.push(...this._hidden(removed));
+      }
+    }
+    for (const c of sortCards(added)) { ev.push(...this._commit()); this.pending = c; this.pendingPlayer = g.currentPlayer; }
+    this.view = [...state];
+    return ev;
+  }
+  _hidden(taken) {
+    const total = taken.reduce((s, c) => s + valueOf(c), 0);
+    if (total > 10) return [E("foul", { player: this.game.currentPlayer, taken, detail: `cards worth ${total} vanished — hand over the table?` })];
+    const card = VALUE_RANK[total] + "?";
+    const ev = this.game.play(card, taken);
+    ev.unshift(E("info", { detail: `card not shown — guessed a ${VALUE_RANK[total]} (suit unknown)` }));
+    return ev;
+  }
+  endRound(latest) {
+    const ev = [];
+    if (latest && latest.length && setKey(latest) !== setKey(this.view)) ev.push(...this.onState(latest));
+    ev.push(...this._commit());
+    ev.push(...this.game.endRound());
+    this.view = [];
+    return ev;
+  }
+  reset() { this.view = []; this.pending = this.pendingPlayer = null; }
+}
+
+// ---------------------------------------------------------------- commentary (Tounsi + English)
+const LINES = {
+  chkobba: [
+    ["CHKOBBAAA! El tawla fergha kif jibek akher echhar!", "Chkobba! Table's as empty as your pocket at the end of the month!"],
+    ["Chkobba ya m3allem! Nadhafha kif el 7ammam!", "Chkobba, boss! Cleaned it like a hammam!"],
+    ["Chkobba! Sajjelha, sajjelha!", "Chkobba! Write it down, write it down!"],
+    ["Hedhi chkobba mte3 professionnel!", "Now that's a professional chkobba!"]],
+  "7aya": [
+    ["El 7aya mchet! Rabbi m3ak.", "The seven of diamonds is gone! God be with you."],
+    ["Khtaf el 7aya kif el gattous!", "Snatched the 7 of diamonds like a cat!"]],
+  capture: [["Barra kol!", "Go on, eat!"], ["Hezz w ekhou!", "Took it, moving on!"],
+    ["Behi, behi...", "Nice, nice..."], ["Yelammem fel karta!", "Hoarding cards!"]],
+  drop: [["7att w skot.", "Put it down and kept quiet."], ["Mrigel, stanna chwaya...", "Fine, let's wait a bit..."],
+    ["Chbik t5ammem barcha?", "Why are you thinking so hard?"]],
+  missed: [["Ya 3ami! Kenet 3andek chkobba w ma rithech!", "Uncle! You had a chkobba and didn't see it!"],
+    ["Chouf chouf! Kenet tnajjem takhou!", "Look look! You could have taken it!"],
+    ["Ennadhara, ya sidi, ennadhara!", "Glasses, sir, get some glasses!"]],
+  foul: [["Chnowa hedha?! Ghalta!", "What is this?! Foul!"], ["La la la, hedhi ma tet7sebch!", "No no no, that doesn't count!"],
+    ["Ma t5adha3nich, ana camera!", "Don't try to fool me, I'm a camera!"]],
+  round_end: [["Nwalliw n7asbou...", "Let's count..."]],
+  game_end: [
+    ["{loser}: hedhi mouch lo3btek, emchi l'domino.", "{loser}: this isn't your game, go play dominoes."],
+    ["Mabrouk {winner}! W {loser}... ghodwa n3awdou.", "Congrats {winner}! And {loser}... rematch tomorrow."],
+    ["{winner} 3ammar el café, {loser} ykhallas!", "{winner} enjoys the coffee, {loser} pays the bill!"]],
+};
+const PRIORITY = ["game_end", "chkobba", "7aya", "foul", "missed", "capture", "drop", "round_end"];
+const FLASHES = { chkobba: "CHKOBBA!", "7aya": "EL 7AYA!", game_end: "GAME!", foul: "GHALTA!" };
+
+class Commentator {
+  constructor(game, seed = Date.now()) { this.game = game; this.rng = new RNG(seed); }
+  react(events) {
+    let e = null;
+    for (const k of PRIORITY) { e = events.find(x => x.kind === k); if (e) break; }
+    if (!e) return null;
+    let pool = LINES[e.kind];
+    if (e.kind === "missed" && !e.data.chkobba) pool = pool.slice(1);
+    let [tn, en] = this.rng.choice(pool);
+    if (e.kind === "game_end") {
+      const f = s => s.replace("{winner}", this.game.teamName(e.data.winner)).replace("{loser}", this.game.teamName(e.data.loser));
+      tn = f(tn); en = f(en);
+    }
+    return { tn, en, kind: e.kind };
+  }
+  static flash(events) {
+    for (const k of ["game_end", "chkobba", "7aya", "foul"]) if (events.some(e => e.kind === k)) return FLASHES[k];
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------- bots
+function botMove(hand, table, rng, sloppiness = 0.1) {
+  const options = [];
+  for (const c of hand) {
+    const cap = bestCapture(c, table);
+    if (cap.length) {
+      const clears = cap.length === table.length;
+      const val = 10 * clears + 4 * ([c, ...cap].some(is7aya) ? 1 : 0) + cap.filter(isDinari).length +
+        cap.filter(x => rankOf(x) === "7").length + 0.3 * cap.length;
+      options.push([val, c, cap]);
+    }
+  }
+  if (options.length && rng.random() > sloppiness) {
+    const [, c, cap] = options.reduce((a, b) => (b[0] > a[0] ? b : a));
+    return [c, cap];
+  }
+  const key = x => [is7aya(x) ? 1 : 0, rankOf(x) === "7" ? 1 : 0, isDinari(x) ? 1 : 0, valueOf(x)];
+  const c = hand.reduce((a, b) => { const ka = key(a), kb = key(b); for (let i = 0; i < 4; i++) if (ka[i] !== kb[i]) return kb[i] < ka[i] ? b : a; return a; });
+  return [c, []];
+}
+function* simulate(seed, nPlayers = 2, target = 11, sloppiness = 0.1, maxRounds = 30) {
+  const rng = new RNG(seed), g = new Game({ nPlayers, target });
+  while (!g.over && g.roundNo < maxRounds) {
+    const deck = rng.shuffle([...DECK]);
+    const table = deck.slice(0, 4); let rest = deck.slice(4);
+    yield ["start", table]; g.startRound(table);
+    while (rest.length) {
+      const hands = []; for (let i = 0; i < nPlayers; i++) hands.push(rest.slice(i * 3, i * 3 + 3));
+      rest = rest.slice(3 * nPlayers);
+      for (let k = 0; k < 3; k++) for (let j = 0; j < nPlayers; j++) {
+        const p = g.currentPlayer;
+        const [card, taken] = botMove(hands[p], sortCards(g.table), rng, sloppiness);
+        hands[p].splice(hands[p].indexOf(card), 1);
+        yield ["move", p, card, taken];
+        g.play(card, taken, p);
+      }
+    }
+    yield ["end"]; g.endRound();
+  }
+}
+</script>
+<script>/* ============================================================
+   No-training card vision, in plain JavaScript.
+   find bright card-shaped blobs -> flatten (perspective warp) ->
+   compare with the 40 pictures of YOUR deck taken in Teach.
+   ============================================================ */
+"use strict";
+
+const WARP_W = 200, WARP_H = 300;
+const PROC_W = 640;                       // detection runs at this width (warps use full resolution)
+const FINDER = { minArea: 0.002, maxArea: 0.25, minFill: 0.8, ratioMin: 1.25, ratioMax: 1.75, threshold: null };
+
+// ---------------------------------------------------------------- small image helpers
+function grayU8(d, n) {
+  const g = new Uint8Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) g[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+  return g;
+}
+function boxBlurU8(src, w, h, r) {
+  const tmp = new Float32Array(w * h), out = new Uint8Array(w * h), k = 2 * r + 1;
+  for (let y = 0; y < h; y++) {
+    let s = 0; const row = y * w;
+    for (let x = -r; x <= r; x++) s += src[row + Math.min(w - 1, Math.max(0, x))];
+    for (let x = 0; x < w; x++) {
+      tmp[row + x] = s / k;
+      s += src[row + Math.min(w - 1, x + r + 1)] - src[row + Math.max(0, x - r)];
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let s = 0;
+    for (let y = -r; y <= r; y++) s += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = s / k;
+      s += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+    }
+  }
+  return out;
+}
+function otsu(g) {
+  const hist = new Float64Array(256); for (let i = 0; i < g.length; i++) hist[g[i]]++;
+  const total = g.length; let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let sumB = 0, wB = 0, best = 0, thr = 128;
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t]; if (!wB) continue; const wF = total - wB; if (!wF) break;
+    sumB += t * hist[t]; const mB = sumB / wB, mF = (sum - sumB) / wF;
+    const between = wB * wF * (mB - mF) * (mB - mF);
+    if (between > best) { best = between; thr = t; }
+  }
+  return thr;
+}
+function morph(mask, w, h, r, dilate) {       // square kernel, separable min/max
+  const tmp = new Uint8Array(w * h), out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = dilate ? 0 : 1;
+    for (let k = Math.max(0, x - r), e = Math.min(w - 1, x + r); k <= e; k++) {
+      const m = mask[y * w + k]; if (dilate ? m : !m) { v = dilate ? 1 : 0; break; }
+    }
+    tmp[y * w + x] = v;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = dilate ? 0 : 1;
+    for (let k = Math.max(0, y - r), e = Math.min(h - 1, y + r); k <= e; k++) {
+      const m = tmp[k * w + x]; if (dilate ? m : !m) { v = dilate ? 1 : 0; break; }
+    }
+    out[y * w + x] = v;
+  }
+  return out;
+}
+function fillHoles(mask, w, h) {       // table regions not connected to the image border are holes in a card
+  const out = new Uint8Array(w * h).fill(1), stack = new Int32Array(w * h); let sp = 0;
+  const push = p => { if (!mask[p] && out[p]) { out[p] = 0; stack[sp++] = p; } };
+  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+  while (sp) {
+    const p = stack[--sp], x = p % w;
+    if (x > 0) push(p - 1); if (x < w - 1) push(p + 1); if (p >= w) push(p - w); if (p < w * (h - 1)) push(p + w);
+  }
+  return out;
+}
+function components(mask, w, h) {
+  const lab = new Int32Array(w * h), stack = new Int32Array(w * h), comps = [];
+  let id = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (!mask[i] || lab[i]) continue;
+    id++; let sp = 0; stack[sp++] = i; lab[i] = id;
+    let area = 0, minx = w, maxx = 0, miny = h, maxy = 0;
+    while (sp) {
+      const p = stack[--sp]; area++;
+      const x = p % w, y = (p / w) | 0;
+      if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y;
+      if (x > 0 && mask[p - 1] && !lab[p - 1]) { lab[p - 1] = id; stack[sp++] = p - 1; }
+      if (x < w - 1 && mask[p + 1] && !lab[p + 1]) { lab[p + 1] = id; stack[sp++] = p + 1; }
+      if (y > 0 && mask[p - w] && !lab[p - w]) { lab[p - w] = id; stack[sp++] = p - w; }
+      if (y < h - 1 && mask[p + w] && !lab[p + w]) { lab[p + w] = id; stack[sp++] = p + w; }
+    }
+    comps.push({ id, area, minx, maxx, miny, maxy });
+  }
+  return { lab, comps };
+}
+function convexHull(pts) {
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [], upper = [];
+  for (const p of pts) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop(); lower.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop(); upper.push(p); }
+  upper.pop(); lower.pop(); return lower.concat(upper);
+}
+function minAreaRect(hull) {
+  let best = null;
+  for (let i = 0; i < hull.length; i++) {
+    const p = hull[i], q = hull[(i + 1) % hull.length];
+    let ux = q[0] - p[0], uy = q[1] - p[1]; const L = Math.hypot(ux, uy); if (!L) continue;
+    ux /= L; uy /= L; const vx = -uy, vy = ux;
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const [x, y] of hull) {
+      const a = x * ux + y * uy, b = x * vx + y * vy;
+      if (a < a0) a0 = a; if (a > a1) a1 = a; if (b < b0) b0 = b; if (b > b1) b1 = b;
+    }
+    const area = (a1 - a0) * (b1 - b0);
+    if (!best || area < best.area) {
+      const pt = (a, b) => [a * ux + b * vx, a * uy + b * vy];
+      best = { area, w: a1 - a0, h: b1 - b0, corners: [pt(a0, b0), pt(a1, b0), pt(a1, b1), pt(a0, b1)] };
+    }
+  }
+  return best;
+}
+function orderQuad(pts) {
+  // clockwise from top-left, rotated so that edge 0->1 is a SHORT edge (portrait card)
+  const cx = pts.reduce((s, p) => s + p[0], 0) / 4, cy = pts.reduce((s, p) => s + p[1], 0) / 4;
+  let q = [...pts].sort((a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx));
+  let start = 0; for (let i = 1; i < 4; i++) if (q[i][0] + q[i][1] < q[start][0] + q[start][1]) start = i;
+  q = q.slice(start).concat(q.slice(0, start));
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  if (d(q[0], q[1]) > d(q[1], q[2])) q = q.slice(1).concat(q.slice(0, 1));
+  return q;
+}
+
+// examine one blob (component `id` in `lab`, coordinates offset by ox, oy)
+function examineBlob(lab, w, id, c, ox, oy, frameArea, F) {
+  const frac = c.area / frameArea;
+  if (frac < F.minArea) return { skip: true };
+  if (frac > F.maxArea) return { reason: "too big (cards touching? table too light?)" };
+  const pts = []; let filled = 0;          // area with holes filled (dark artwork inside a card is not a hole)
+  for (let y = c.miny; y <= c.maxy; y++) {
+    let xl = -1, xr = -1;
+    for (let x = c.minx; x <= c.maxx; x++) if (lab[y * w + x] === id) { if (xl < 0) xl = x; xr = x; }
+    if (xl >= 0) { pts.push([xl, y], [xl, y + 1], [xr + 1, y], [xr + 1, y + 1]); filled += xr - xl + 1; }
+  }
+  const hull = convexHull(pts), rect = minAreaRect(hull);
+  if (!rect || rect.w < 4 || rect.h < 4) return { skip: true };
+  if (filled / rect.area < F.minFill) return { reason: "not a rectangle (cards touching / a hand?)" };
+  const ratio = Math.max(rect.w, rect.h) / Math.min(rect.w, rect.h);
+  if (ratio < F.ratioMin || ratio > F.ratioMax) return { reason: "wrong shape (two cards touching?)" };
+  // refine each corner: the hull point furthest in that corner's direction (handles a tilted camera)
+  const cx = rect.corners.reduce((s, p) => s + p[0], 0) / 4, cy = rect.corners.reduce((s, p) => s + p[1], 0) / 4;
+  const corners = rect.corners.map(([x, y]) => {
+    const dx = x - cx, dy = y - cy; let best = null, bv = -Infinity;
+    for (const p of hull) { const v = (p[0] - cx) * dx + (p[1] - cy) * dy; if (v > bv) { bv = v; best = p; } }
+    return [best[0] + ox, best[1] + oy];
+  });
+  return { quad: orderQuad(corners), box: [c.minx + ox, c.miny + oy, c.maxx + ox + 1, c.maxy + oy + 1] };
+}
+
+function splitTouching(lab, w, id, c, frameArea, F, scale) {
+  const bw = c.maxx - c.minx + 1, bh = c.maxy - c.miny + 1, sub = new Uint8Array(bw * bh);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) sub[y * bw + x] = lab[(y + c.miny) * w + x + c.minx] === id ? 1 : 0;
+  for (const r0 of [4, 8, 12, 16, 20, 24, 28]) {
+    const r = Math.max(1, Math.round(r0 * scale));
+    const er = morph(sub, bw, bh, r, false);
+    const { lab: l2, comps } = components(er, bw, bh);
+    if (comps.length < 2) continue;
+    const found = [];
+    for (const pc of comps) {
+      const piece = new Uint8Array(bw * bh); for (let i = 0; i < piece.length; i++) piece[i] = l2[i] === pc.id ? 1 : 0;
+      const grown = morph(piece, bw, bh, r, true); for (let i = 0; i < grown.length; i++) grown[i] &= sub[i];
+      const { lab: l3, comps: c3 } = components(grown, bw, bh);
+      if (!c3.length) continue;
+      const big = c3.reduce((a, b) => (b.area > a.area ? b : a));
+      const res = examineBlob(l3, bw, big.id, big, c.minx, c.miny, frameArea, F);
+      if (res.quad) found.push(res);
+    }
+    if (found.length) return found;
+  }
+  return [];
+}
+
+/** Find cards in a small (processing-size) RGBA image. Returns {cards:[{quad,box}], rejects:[{box,reason}], mask} */
+function findCards(img, w, h, F = FINDER) {
+  const n = w * h, g = boxBlurU8(grayU8(img, n), w, h, 2);
+  const t = F.threshold == null ? otsu(g) : F.threshold;
+  let mask = new Uint8Array(n); for (let i = 0; i < n; i++) mask[i] = g[i] > t ? 1 : 0;
+  mask = morph(morph(mask, w, h, 2, true), w, h, 2, false);           // close small gaps
+  mask = fillHoles(mask, w, h);                                       // face-card artwork, dark pips
+  const { lab, comps } = components(mask, w, h);
+  const cards = [], rejects = [], frameArea = n, scale = w / 1280;
+  for (const c of comps) {
+    const res = examineBlob(lab, w, c.id, c, 0, 0, frameArea, F);
+    if (res.skip) continue;
+    if (res.quad) { cards.push(res); continue; }
+    const pieces = c.area / frameArea < 4 * F.maxArea ? splitTouching(lab, w, c.id, c, frameArea, F, scale) : [];
+    if (pieces.length) cards.push(...pieces);
+    else rejects.push({ box: [c.minx, c.miny, c.maxx + 1, c.maxy + 1], reason: res.reason });
+  }
+  if (cards.length >= 2) {               // a "card" much smaller than the others is a fragment, not a card
+    const areas = cards.map(c => (c.box[2] - c.box[0]) * (c.box[3] - c.box[1])).sort((a, b) => a - b);
+    const med = areas[areas.length >> 1];
+    for (let i = cards.length - 1; i >= 0; i--) {
+      const a = (cards[i].box[2] - cards[i].box[0]) * (cards[i].box[3] - cards[i].box[1]);
+      if (a < 0.45 * med) { rejects.push({ box: cards[i].box, reason: "too small (part of a card?)" }); cards.splice(i, 1); }
+    }
+  }
+  return { cards, rejects, mask, threshold: t };
+}
+
+// ---------------------------------------------------------------- perspective warp
+function solve(A, b) {
+  const n = b.length;
+  for (let i = 0; i < n; i++) {
+    let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+    [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]];
+    for (let r = i + 1; r < n; r++) {
+      const f = A[r][i] / A[i][i]; for (let c = i; c < n; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i];
+    }
+  }
+  const x = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let c = i + 1; c < n; c++) s -= A[i][c] * x[c]; x[i] = s / A[i][i]; }
+  return x;
+}
+function homography(from, to) {                  // maps `from` points onto `to` points
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) {
+    const [u, v] = from[i], [x, y] = to[i];
+    A.push([u, v, 1, 0, 0, 0, -u * x, -v * x]); b.push(x);
+    A.push([0, 0, 0, u, v, 1, -u * y, -v * y]); b.push(y);
+  }
+  return solve(A, b);
+}
+/** Flatten the card at `quad` (full-res coordinates) to a 200x300 RGBA image */
+function warpCard(src, sw, sh, quad) {
+  const H = homography([[0, 0], [WARP_W - 1, 0], [WARP_W - 1, WARP_H - 1], [0, WARP_H - 1]], quad);
+  const out = new Uint8ClampedArray(WARP_W * WARP_H * 4);
+  for (let v = 0; v < WARP_H; v++) for (let u = 0; u < WARP_W; u++) {
+    const den = H[6] * u + H[7] * v + 1;
+    let x = (H[0] * u + H[1] * v + H[2]) / den, y = (H[3] * u + H[4] * v + H[5]) / den;
+    x = Math.min(sw - 1.001, Math.max(0, x)); y = Math.min(sh - 1.001, Math.max(0, y));
+    const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0;
+    const i00 = (y0 * sw + x0) * 4, i10 = i00 + 4, i01 = i00 + sw * 4, i11 = i01 + 4, o = (v * WARP_W + u) * 4;
+    for (let k = 0; k < 3; k++)
+      out[o + k] = (src[i00 + k] * (1 - fx) + src[i10 + k] * fx) * (1 - fy) + (src[i01 + k] * (1 - fx) + src[i11 + k] * fx) * fy;
+    out[o + 3] = 255;
+  }
+  return out;
+}
+function rotate180(rgba) {
+  const out = new Uint8ClampedArray(rgba.length), n = rgba.length / 4;
+  for (let i = 0; i < n; i++) { const j = (n - 1 - i) * 4; out[i * 4] = rgba[j]; out[i * 4 + 1] = rgba[j + 1]; out[i * 4 + 2] = rgba[j + 2]; out[i * 4 + 3] = 255; }
+  return out;
+}
+
+// ---------------------------------------------------------------- features
+function warpGray(rgba) { const g = new Float32Array(WARP_W * WARP_H); for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = 0.299 * rgba[j] + 0.587 * rgba[j + 1] + 0.114 * rgba[j + 2]; return g; }
+function gauss(src, w, h, sigma) {
+  const r = Math.max(1, Math.ceil(sigma * 3)), k = []; let ks = 0;
+  for (let i = -r; i <= r; i++) { const v = Math.exp(-(i * i) / (2 * sigma * sigma)); k.push(v); ks += v; }
+  for (let i = 0; i < k.length; i++) k[i] /= ks;
+  const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0; for (let i = -r; i <= r; i++) s += k[i + r] * src[y * w + Math.min(w - 1, Math.max(0, x + i))]; tmp[y * w + x] = s;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0; for (let i = -r; i <= r; i++) s += k[i + r] * tmp[Math.min(h - 1, Math.max(0, y + i)) * w + x]; out[y * w + x] = s;
+  }
+  return out;
+}
+function resizeArea(src, w, h, nw, nh) {
+  const out = new Float32Array(nw * nh);
+  for (let ty = 0; ty < nh; ty++) {
+    const y0 = Math.floor(ty * h / nh), y1 = Math.max(y0 + 1, Math.floor((ty + 1) * h / nh));
+    for (let tx = 0; tx < nw; tx++) {
+      const x0 = Math.floor(tx * w / nw), x1 = Math.max(x0 + 1, Math.floor((tx + 1) * w / nw));
+      let s = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) s += src[y * w + x];
+      out[ty * nw + tx] = s / ((y1 - y0) * (x1 - x0));
+    }
+  }
+  return out;
+}
+function crop(src, w, x0, y0, cw, ch) {
+  const out = new Float32Array(cw * ch);
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) out[y * cw + x] = src[(y + y0) * w + x + x0];
+  return out;
+}
+function stdNorm(a) {
+  let m = 0; for (const v of a) m += v; m /= a.length;
+  const out = new Float32Array(a.length); let n = 0;
+  for (let i = 0; i < a.length; i++) { out[i] = a[i] - m; n += out[i] * out[i]; }
+  n = Math.sqrt(n); if (n > 1e-6) for (let i = 0; i < out.length; i++) out[i] /= n;
+  return out;
+}
+function dot(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+function median(arr) { const s = Float32Array.from(arr).sort(); return s[s.length >> 1]; }
+
+function redFraction(rgba) {      // share of the corner-index ink that is red (hearts/diamonds)
+  const reds = [], ink = []; const grays = [];
+  for (let y = 0; y < 110; y++) for (let x = 0; x < 60; x++) { const j = (y * WARP_W + x) * 4; grays.push(0.299 * rgba[j] + 0.587 * rgba[j + 1] + 0.114 * rgba[j + 2]); }
+  const med = median(grays); let nRed = 0, nTot = 0, idx = 0;
+  for (let y = 0; y < 110; y++) for (let x = 0; x < 60; x++, idx++) {
+    const j = (y * WARP_W + x) * 4, r = rgba[j], g = rgba[j + 1], b = rgba[j + 2];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), s = mx ? (mx - mn) / mx * 255 : 0;
+    let hue = 0; if (mx !== mn) { if (mx === r) hue = 60 * (((g - b) / (mx - mn)) % 6); else if (mx === g) hue = 60 * ((b - r) / (mx - mn) + 2); else hue = 60 * ((r - g) / (mx - mn) + 4); }
+    if (hue < 0) hue += 360; const h2 = hue / 2;
+    const isRed = (h2 < 12 || h2 > 160) && s > 60 && mx > 50;
+    const isInk = grays[idx] < med - 35;
+    if (isRed) nRed++; if (isInk || isRed) nTot++;
+  }
+  return nTot > 20 ? nRed / nTot : 0;
+}
+function colorMap(rgba) {        // coarse chroma map, white-balanced on the card's own paper
+  const w = 50, h = 75, n = WARP_W * WARP_H;
+  const R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) { R[i] = rgba[j]; G[i] = rgba[j + 1]; B[i] = rgba[j + 2]; }
+  const r = gauss(resizeArea(R, WARP_W, WARP_H, w, h), w, h, 0.8), g = gauss(resizeArea(G, WARP_W, WARP_H, w, h), w, h, 0.8), b = gauss(resizeArea(B, WARP_W, WARP_H, w, h), w, h, 0.8);
+  const A = new Float32Array(w * h), Bc = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) { A[i] = r[i] - g[i]; Bc[i] = (r[i] + g[i]) / 2 - b[i]; }
+  const ma = median(A), mb = median(Bc);
+  const a2 = resizeArea(A, w, h, 10, 15), b2 = resizeArea(Bc, w, h, 10, 15), out = new Float32Array(300);
+  for (let i = 0; i < 150; i++) { out[2 * i] = a2[i] - ma; out[2 * i + 1] = b2[i] - mb; }
+  return out;
+}
+const FINE_W = 100, FINE_H = 150, FPAD = 6;          // whole card at half resolution, shift tolerant +-6 px
+const IDX_W = 32, IDX_H = 56, IPAD = 6;              // corner index at 100x150, shift tolerant +-6 px
+function features(rgba) {
+  const gray = warpGray(rgba);
+  const full = stdNorm(resizeArea(gauss(gray, WARP_W, WARP_H, 4), WARP_W, WARP_H, 40, 60));
+  const corner = stdNorm(resizeArea(gauss(crop(gray, WARP_W, 0, 0, 60, 110), 60, 110, 2), 60, 110, 24, 44));
+  const red = Math.min(1, Math.max(0, (redFraction(rgba) - 0.15) / 0.2));
+  const half = resizeArea(gray, WARP_W, WARP_H, 100, 150);
+  const fine = gauss(half, FINE_W, FINE_H, 1.5);
+  const idx = crop(gauss(half, 100, 150, 1.0), 100, 0, 0, IDX_W + IPAD, IDX_H + IPAD);
+  return { full, corner, red, color: colorMap(rgba), fine, idx };
+}
+function templPrep(src, w, h, pad) {                 // crop by pad, centre, norm
+  const tw = w - 2 * pad, th = h - 2 * pad, t = crop(src, w, pad, pad, tw, th);
+  let m = 0; for (const v of t) m += v; m /= t.length; let n = 0;
+  for (let i = 0; i < t.length; i++) { t[i] -= m; n += t[i] * t[i]; }
+  return { t, tw, th, norm: Math.sqrt(n) || 1 };
+}
+function nccAt(q, qw, T, dx, dy) {
+  const { t, tw, th, norm } = T, N = tw * th; let s = 0, s2 = 0, st = 0;
+  for (let y = 0; y < th; y++) {
+    const qo = (y + dy) * qw + dx, to = y * tw;
+    for (let x = 0; x < tw; x++) { const v = q[qo + x]; s += v; s2 += v * v; st += v * t[to + x]; }
+  }
+  const varq = s2 - s * s / N; return varq <= 1e-6 ? -1 : st / (Math.sqrt(varq) * norm);
+}
+function nccMax(q, qw, qh, T) {          // best correlation over small shifts: coarse grid, then refine
+  const mx = qw - T.tw, my = qh - T.th; let best = -1, bx = 0, by = 0;
+  for (let dy = 0; dy <= my; dy += 2) for (let dx = 0; dx <= mx; dx += 2) { const c = nccAt(q, qw, T, dx, dy); if (c > best) { best = c; bx = dx; by = dy; } }
+  const cx = bx, cy = by;
+  for (let dy = Math.max(0, cy - 1); dy <= Math.min(my, cy + 1); dy++) for (let dx = Math.max(0, cx - 1); dx <= Math.min(mx, cx + 1); dx++) {
+    if (dx === cx && dy === cy) continue; const c = nccAt(q, qw, T, dx, dy); if (c > best) best = c;
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------- matcher
+const DPAD = 8;
+function detailImage(rgba) { return gauss(warpGray(rgba), WARP_W, WARP_H, 1.0); }
+const W = { detail: 0.0, detailBand: 0.06, coarse: 0.0, fineFull: 0.5, fineIdx: 0.5, red: 0.5, color: 0.3, colorScale: 40, shortlist: 12, minScore: 0.5 };
+class Matcher {
+  /** templates: Map(label -> 200x300 RGBA) */
+  constructor(templates) {
+    this.entries = [];
+    for (const [card, rgba] of templates) for (const rot of [rgba, rotate180(rgba)]) {
+      const f = features(rot);
+      this.entries.push({ card, rgba: rot, full: f.full, corner: f.corner, red: f.red, color: f.color,
+        fineT: templPrep(f.fine, FINE_W, FINE_H, FPAD), idxT: templPrep(f.idx, IDX_W + IPAD, IDX_H + IPAD, IPAD) });
+    }
+    this.size = templates.size;
+  }
+  scores(rgba) {
+    const f = features(rgba), n = this.entries.length, coarse = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const e = this.entries[i];
+      let cd = 0; for (let k = 0; k < 300; k++) cd += Math.abs(e.color[k] - f.color[k]);
+      const colorSim = 1 - Math.min(1, cd / 300 / W.colorScale);
+      coarse[i] = 0.5 * dot(e.full, f.full) + 0.5 * dot(e.corner, f.corner) - W.red * Math.abs(e.red - f.red) + W.color * (colorSim - 1);
+    }
+    const order = [...coarse.keys()].sort((a, b) => coarse[b] - coarse[a]).slice(0, W.shortlist);
+    const out = [];
+    for (const i of order) {
+      const e = this.entries[i];
+      const s = W.coarse * coarse[i] + W.fineFull * nccMax(f.fine, FINE_W, FINE_H, e.fineT) +
+        W.fineIdx * nccMax(f.idx, IDX_W + IPAD, IDX_H + IPAD, e.idxT) - W.red * Math.abs(e.red - f.red);
+      out.push([e.card, s, e]);
+    }
+    out.sort((a, b) => b[1] - a[1]);
+    // look-alikes (3 of clubs vs 3 of spades...): decide on the sharp full-resolution picture
+    const close = out.filter(o => o[1] > out[0][1] - W.detailBand).slice(0, 4);
+    if (close.length > 1 && W.detail > 0) {
+      const q = detailImage(rgba);
+      for (const o of close) { const e = o[2]; e.detailT ||= templPrep(detailImage(e.rgba), WARP_W, WARP_H, DPAD); o[1] += W.detail * (nccMax(q, WARP_W, WARP_H, e.detailT) - 1); }
+      out.sort((a, b) => b[1] - a[1]);
+    }
+    return out.map(([c, s2]) => [c, s2]);
+  }
+  ranked(rgba) {                     // [[card, score], ...] best first, one per card
+    const seen = new Set(), out = [];
+    for (const [c, s] of this.scores(rgba)) { if (s < W.minScore) break; if (!seen.has(c)) { seen.add(c); out.push([c, s]); } }
+    return out;
+  }
+}
+
+// ---------------------------------------------------------------- the reader used by Play / Check
+class CardReader {
+  constructor(templates, finder = FINDER) { this.matcher = templates.size ? new Matcher(templates) : null; this.finder = finder; this.cache = []; this.proc = null; }
+  _procImage(source, sw, sh) {
+    const pw = Math.min(PROC_W, sw), ph = Math.round(sh * pw / sw);
+    if (!this.proc) { this.proc = document.createElement("canvas"); this.pctx = this.proc.getContext("2d", { willReadFrequently: true }); }
+    if (this.proc.width !== pw || this.proc.height !== ph) { this.proc.width = pw; this.proc.height = ph; }
+    this.pctx.drawImage(source, 0, 0, pw, ph);
+    return { img: this.pctx.getImageData(0, 0, pw, ph).data, pw, ph, s: sw / pw };
+  }
+  /** source: canvas/video/image of size sw x sh; full: its RGBA (for sharp warps). exclude: Set of captured cards */
+  read(source, full, sw, sh, exclude = new Set(), { withMask = false } = {}) {
+    const { img, pw, ph, s } = this._procImage(source, sw, sh);
+    const res = findCards(img, pw, ph, this.finder);
+    const found = res.cards.map(c => ({ quad: c.quad.map(([x, y]) => [x * s, y * s]), box: c.box.map(v => v * s) }));
+    const newCache = [];
+    for (const f of found) {
+      // matching is the slow part: reuse the last result if the same picture is still there
+      f.warp = warpCard(full, sw, sh, f.quad);
+      const sig = signature(f.warp);
+      const hit = this.cache.find(c => c.age < 30 && dot(c.sig, sig) > 0.985);
+      if (hit) { f.ranked = hit.ranked; newCache.push({ ...hit, age: hit.age + 1 }); }
+      else {
+        f.ranked = this.matcher ? this.matcher.ranked(f.warp) : [];
+        newCache.push({ sig, ranked: f.ranked, age: 0 });
+      }
+    }
+    this.cache = newCache;
+    // each card exists once: best match keeps a name, the other falls back to its next candidate
+    const cands = found.map(f => f.ranked.filter(([c]) => !exclude.has(c)));
+    const choice = found.map(() => 0), taken = new Map(), todo = found.map((_, i) => i);
+    while (todo.length) {
+      const i = todo.pop();
+      while (choice[i] < cands[i].length) {
+        const [card, score] = cands[i][choice[i]], j = taken.get(card);
+        if (j === undefined) { taken.set(card, i); break; }
+        if (cands[j][choice[j]][1] < score) { taken.set(card, i); choice[j]++; todo.push(j); break; }
+        choice[i]++;
+      }
+    }
+    const dets = [];
+    for (const [card, i] of taken) dets.push({ card, score: cands[i][choice[i]][1], quad: found[i].quad, box: found[i].box, ranked: cands[i] });
+    const unknown = found.filter((_, i) => choice[i] >= cands[i].length);
+    const rejects = res.rejects.map(r => ({ reason: r.reason, box: r.box.map(v => v * s) }));
+    return { dets, unknown, rejects, mask: withMask ? { data: res.mask, w: pw, h: ph } : null, threshold: res.threshold, found };
+  }
+}
+
+// small grayscale signature used by Teach to know when the card is still / was swapped
+function signature(rgba) { return stdNorm(resizeArea(warpGray(rgba), WARP_W, WARP_H, 50, 75)); }
+</script>
+<script>/* ============================================================
+   Drawn cards on a drawn table: the Demo films this with a
+   "virtual camera" and runs the real vision pipeline on it.
+   ============================================================ */
+"use strict";
+
+const CW = 250, CH = 360;
+const PIPS = {
+  1: [[.5, .5]], 2: [[.5, .1], [.5, .9]], 3: [[.5, .1], [.5, .5], [.5, .9]],
+  4: [[.2, .1], [.8, .1], [.2, .9], [.8, .9]],
+  5: [[.2, .1], [.8, .1], [.5, .5], [.2, .9], [.8, .9]],
+  6: [[.2, .1], [.8, .1], [.2, .5], [.8, .5], [.2, .9], [.8, .9]],
+  7: [[.2, .1], [.8, .1], [.5, .3], [.2, .5], [.8, .5], [.2, .9], [.8, .9]],
+};
+const TEXT = "︎";   // force text (not emoji) glyphs for ♥ ♦ ♣ ♠
+const ROBE = { D: ["#d9962c", "#7a3b12"], H: ["#3d6fb0", "#f2d36b"], C: ["#5aa05f", "#c0392b"], S: ["#8e5aa8", "#2f3640"] };
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+const cardSprites = new Map();
+function cardSprite(label) {
+  if (cardSprites.has(label)) return cardSprites.get(label);
+  const cv = document.createElement("canvas"); cv.width = CW; cv.height = CH;
+  const ctx = cv.getContext("2d"), r = rankOf(label), s = suitOf(label), sym = SUIT_SYM[s] + TEXT;
+  const ink = "DH".includes(s) ? "#c8102e" : "#1d1d1f";
+  roundRect(ctx, 1, 1, CW - 2, CH - 2, 16); ctx.fillStyle = "#f6f4ef"; ctx.fill();
+  ctx.strokeStyle = "#cfc8bb"; ctx.lineWidth = 2; ctx.stroke();
+  const index = () => {
+    ctx.fillStyle = ink; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.font = "bold 44px Georgia, 'Times New Roman', serif"; ctx.fillText(r, 30, 50);
+    ctx.font = "36px 'Segoe UI Symbol', 'DejaVu Sans', 'Noto Sans Symbols2', sans-serif"; ctx.fillText(sym, 30, 88);
+  };
+  index(); ctx.save(); ctx.translate(CW, CH); ctx.rotate(Math.PI); index(); ctx.restore();
+  ctx.fillStyle = ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  if (RANK_VALUE[r] <= 7) {
+    const x0 = 72, x1 = 178, y0 = 70, y1 = 290, size = RANK_VALUE[r] === 1 ? 110 : 52;
+    ctx.font = `${size}px 'Segoe UI Symbol', 'DejaVu Sans', 'Noto Sans Symbols2', sans-serif`;
+    for (const [px, py] of PIPS[RANK_VALUE[r]]) {
+      const x = x0 + px * (x1 - x0), y = y0 + py * (y1 - y0);
+      ctx.save(); ctx.translate(x, y); if (py > 0.55) ctx.rotate(Math.PI); ctx.fillText(sym, 0, 0); ctx.restore();
+    }
+  } else {                                   // face card: framed figure, artwork differs per suit
+    const rng = new RNG([...label].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7));
+    ctx.fillStyle = ROBE[s][0]; ctx.fillRect(62, 62, 126, 236);
+    for (let i = 0; i < 9; i++) {
+      ctx.fillStyle = i % 2 ? ROBE[s][1] : `hsl(${rng.int(0, 360)},55%,${rng.int(35, 70)}%)`;
+      ctx.beginPath(); ctx.arc(rng.int(70, 180), rng.int(70, 290), rng.int(6, 16), 0, 7); ctx.fill();
+    }
+    ctx.strokeStyle = ink; ctx.lineWidth = 4; ctx.strokeRect(58, 58, 134, 244);
+    ctx.fillStyle = "#fff8"; ctx.fillRect(80, 130, 90, 100);
+    ctx.fillStyle = ink; ctx.font = "bold 92px Georgia, serif"; ctx.fillText(r, CW / 2, 182);
+    ctx.font = "34px 'Segoe UI Symbol', 'DejaVu Sans', sans-serif"; ctx.fillText(sym, CW / 2, 96); ctx.fillText(sym, CW / 2, 266);
+  }
+  cardSprites.set(label, cv);
+  return cv;
+}
+
+let feltCache = null;
+function drawFelt(ctx, w, h) {
+  if (!feltCache || feltCache.width !== w || feltCache.height !== h) {
+    feltCache = document.createElement("canvas"); feltCache.width = w; feltCache.height = h;
+    const c = feltCache.getContext("2d");
+    const g = c.createRadialGradient(w / 2, h / 2, 50, w / 2, h / 2, Math.max(w, h) * 0.75);
+    g.addColorStop(0, "#1f7a45"); g.addColorStop(1, "#0b3d22"); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const id = c.getImageData(0, 0, w, h), rng = new RNG(5);
+    for (let i = 0; i < id.data.length; i += 4) { const n = (rng.random() - 0.5) * 14; id.data[i] += n; id.data[i + 1] += n; id.data[i + 2] += n; }
+    c.putImageData(id, 0, 0);
+  }
+  ctx.drawImage(feltCache, 0, 0);
+}
+function drawCardAt(ctx, label, x, y, angle, scale) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle * Math.PI / 180); ctx.scale(scale, scale);
+  ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 14; ctx.shadowOffsetX = 4; ctx.shadowOffsetY = 7;
+  ctx.drawImage(cardSprite(label), -CW / 2, -CH / 2);
+  ctx.restore();
+}
+
+/** A table that remembers where every card was put. */
+class DemoTable {
+  constructor(w, h, rng) {
+    this.w = w; this.h = h; this.rng = rng; this.scale = 0.32; this.cards = new Map();
+    const cell = CH * this.scale * 1.28, mx = w * 0.05, my = h * 0.04;
+    this.slots = [];
+    for (let r = 0; r < Math.floor((h - 2 * my) / cell); r++)
+      for (let c = 0; c < Math.floor((w - 2 * mx) / cell); c++) this.slots.push([mx + cell / 2 + c * cell, my + cell / 2 + r * cell]);
+  }
+  set(cards) {
+    for (const c of [...this.cards.keys()]) if (!cards.includes(c)) this.cards.delete(c);
+    const used = new Set([...this.cards.values()].map(p => p.slot));
+    for (const c of cards) if (!this.cards.has(c)) {
+      const slot = this.slots.findIndex((_, i) => !used.has(i)); used.add(slot);
+      const [x, y] = slot >= 0 ? this.slots[slot] : [this.rng.uniform(100, this.w - 100), this.rng.uniform(100, this.h - 100)];
+      this.cards.set(c, { slot, x: x + this.rng.uniform(-8, 8), y: y + this.rng.uniform(-8, 8), a: this.rng.choice([0, 90, 180, 270]) + this.rng.uniform(-18, 18) });
+    }
+  }
+  draw(ctx, hand = null, light = 0) {
+    drawFelt(ctx, this.w, this.h);
+    for (const [c, p] of this.cards) drawCardAt(ctx, c, p.x, p.y, p.a, this.scale);
+    if (hand && this.cards.has(hand)) {               // a cartoon hand putting the card down
+      const p = this.cards.get(hand);
+      ctx.save(); ctx.translate(p.x + 30, p.y + 55); ctx.rotate(0.5);
+      ctx.fillStyle = "#c98f6b"; ctx.beginPath(); ctx.ellipse(0, 0, 46, 34, 0, 0, 7); ctx.fill();
+      ctx.fillRect(-20, 20, 40, 120); ctx.restore();
+    }
+    if (light) { ctx.fillStyle = light > 0 ? `rgba(255,255,255,${light})` : `rgba(0,0,0,${-light})`; ctx.fillRect(0, 0, this.w, this.h); }
+  }
+}
+
+/** Teach the demo deck exactly like a person would: one card alone under the camera. */
+function demoTemplates(w = 960, h = 540) {
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const ctx = cv.getContext("2d", { willReadFrequently: true });
+  const reader = new CardReader(new Map()), out = new Map(), rng = new RNG(1);
+  for (const c of DECK) {
+    drawFelt(ctx, w, h); drawCardAt(ctx, c, w / 2, h / 2, rng.uniform(-6, 6), 0.6);
+    const full = ctx.getImageData(0, 0, w, h).data;
+    const r = reader.read(cv, full, w, h);
+    if (r.found.length === 1) out.set(c, r.found[0].warp);
+  }
+  return out;
+}
+</script>
+<script>/* ============================================================
+   App: camera, Teach / Check / Play views, demo driver.
+   ============================================================ */
+"use strict";
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("chk." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("chk." + k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+const params = new URLSearchParams(location.search);
+const TEST = params.get("test");
+
+const App = {
+  view: "play", stream: null, deck: new Map(), deckImgs: {}, reader: null, readerVersion: -1, deckVersion: 0,
+  frame: document.createElement("canvas"), session: null,
+};
+App.fctx = App.frame.getContext("2d", { willReadFrequently: true });
+FINDER.threshold = store.get("threshold", null);
+
+function toast(msg, ms = 3500) {
+  const t = $("toast"); t.textContent = msg; t.classList.remove("hide");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add("hide"), ms);
+}
+
+// ---------------------------------------------------------------- views
+function show(view) {
+  App.view = view;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.view === view));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + view));
+  if (view === "teach") teach.enter();
+  if (view === "check") check.enter();
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.view));
+
+// ---------------------------------------------------------------- camera
+const video = $("video");
+async function startCamera(deviceId) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast("This browser can't use the camera here. Open the page over https (e.g. GitHub Pages) in Chrome or Safari.", 7000);
+    return false;
+  }
+  stopCamera();
+  const video_c = deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: "environment" } };
+  try {
+    App.stream = await navigator.mediaDevices.getUserMedia({ video: { ...video_c, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) {
+    const why = e.name === "NotAllowedError" ? "No camera access: allow it in the address bar, or (in an embedded preview) open the page on its own, e.g. GitHub Pages."
+      : e.name === "NotFoundError" ? "No camera found."
+      : "The camera is blocked in this preview. Open the page on its own (GitHub Pages or the downloaded file) to use the camera. Demo and photo test work here.";
+    toast(why, 7000); return false;
+  }
+  video.srcObject = App.stream; await video.play().catch(() => {});
+  await new Promise(r => (video.videoWidth ? r() : (video.onloadedmetadata = r)));
+  $("camDot").classList.add("live");
+  $("camStatus").textContent = `Camera on · ${video.videoWidth}×${video.videoHeight}`;
+  $("camBtn").textContent = "■ Stop camera";
+  try {
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+    const sel = $("camSelect"); sel.innerHTML = "";
+    const cur = App.stream.getVideoTracks()[0].getSettings().deviceId;
+    cams.forEach((c, i) => { const o = document.createElement("option"); o.value = c.deviceId; o.textContent = c.label || `Camera ${i + 1}`; o.selected = c.deviceId === cur; sel.appendChild(o); });
+    sel.hidden = cams.length < 2;
+  } catch {}
+  try { App.wake = await navigator.wakeLock?.request("screen"); } catch {}
+  return true;
+}
+function stopCamera() {
+  if (App.stream) App.stream.getTracks().forEach(t => t.stop());
+  App.stream = null; video.srcObject = null;
+  $("camDot").classList.remove("live"); $("camStatus").textContent = "Camera off"; $("camBtn").textContent = "📷 Start camera";
+  try { App.wake?.release(); } catch {}
+}
+$("camBtn").onclick = () => (App.stream ? stopCamera() : startCamera());
+$("camSelect").onchange = e => startCamera(e.target.value);
+const camReady = () => App.stream && video.readyState >= 2 && video.videoWidth;
+
+/** current camera picture -> {canvas, data, w, h} (max 1280 wide) */
+function grabCamera() {
+  const vw = video.videoWidth, vh = video.videoHeight, w = Math.min(1280, vw), h = Math.round(vh * w / vw);
+  if (App.frame.width !== w || App.frame.height !== h) { App.frame.width = w; App.frame.height = h; }
+  App.fctx.drawImage(video, 0, 0, w, h);
+  return { canvas: App.frame, data: App.fctx.getImageData(0, 0, w, h).data, w, h };
+}
+function fitCanvas(cv, w, h) { if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+
+// ---------------------------------------------------------------- deck storage
+function rgbaToDataURL(rgba) {
+  const c = document.createElement("canvas"); c.width = WARP_W; c.height = WARP_H;
+  c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), WARP_W, WARP_H), 0, 0);
+  return c.toDataURL("image/jpeg", 0.92);
+}
+async function dataURLToRGBA(url) {
+  const img = new Image(); img.src = url; await img.decode();
+  const c = document.createElement("canvas"); c.width = WARP_W; c.height = WARP_H;
+  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, WARP_W, WARP_H);
+  return x.getImageData(0, 0, WARP_W, WARP_H).data;
+}
+async function loadDeck(obj) {
+  App.deck = new Map(); App.deckImgs = {};
+  for (const c of DECK) if (obj[c]) { App.deck.set(c, await dataURLToRGBA(obj[c])); App.deckImgs[c] = obj[c]; }
+  App.deckVersion++; teach.renderGrid();
+}
+function saveDeckCard(card, rgba) {
+  App.deck.set(card, new Uint8ClampedArray(rgba)); App.deckImgs[card] = rgbaToDataURL(rgba); App.deckVersion++;
+  if (!store.set("deck", App.deckImgs)) toast("Couldn't save in this browser (private mode?). Use Export to keep your deck.");
+}
+function cameraReader() {
+  if (App.readerVersion !== App.deckVersion) { App.reader = new CardReader(App.deck); App.readerVersion = App.deckVersion; }
+  return App.reader;
+}
+
+// ---------------------------------------------------------------- drawing helpers
+function poly(ctx, quad, color, width) {
+  ctx.beginPath(); quad.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
+  ctx.lineWidth = width; ctx.strokeStyle = color; ctx.stroke();
+}
+function tag(ctx, text, x, y, bg, fg = "#fff", size = 16) {
+  ctx.font = `700 ${size}px system-ui, sans-serif`;
+  const w = ctx.measureText(text).width + 12, h = size + 8;
+  x = Math.max(2, Math.min(ctx.canvas.width - w - 2, x)); y = Math.max(h + 2, y);
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y - h, w, h, 6) : ctx.rect(x, y - h, w, h); ctx.fill();
+  ctx.fillStyle = fg; ctx.textBaseline = "middle"; ctx.fillText(text, x + 6, y - h / 2 + 1);
+}
+const topOf = quad => [Math.min(...quad.map(p => p[0])), Math.min(...quad.map(p => p[1])) - 6];
+const COLORS = { green: "#1fbf5c", orange: "#ff8a1c", red: "#ff3b4e", gold: "#ffc531", pending: "#ffe14d" };
+
+// ---------------------------------------------------------------- PLAY
+class Session {
+  constructor(mode) {
+    this.mode = mode;                                   // "camera" | "demo"
+    this.game = new Game({ names: [$("name0").value || "Side 1", $("name1").value || "Side 2"], target: +$("target").value, strict: $("optStrict").checked });
+    this.referee = new Referee(this.game); this.tracker = new TableTracker(); this.comm = new Commentator(this.game);
+    this.running = true; this.frames = 0; this.t0 = performance.now(); this.fps = 0;
+    if (mode === "demo") { this.demo = new DemoDriver(+(params.get("seed") || Math.floor(Math.random() * 1e6))); this.reader = new CardReader(DEMO_DECK()); }
+  }
+}
+let DEMO_DECK_CACHE = null;
+const DEMO_DECK = () => (DEMO_DECK_CACHE ||= demoTemplates());
+
+class DemoDriver {
+  constructor(seed, framesPerState = 24) {
+    this.rng = new RNG(seed); this.gen = simulate(seed); this.F = framesPerState;
+    this.table = new DemoTable(960, 540, new RNG(seed + 1)); this.truth = new Game(); this.queue = []; this.done = false;
+    this.cv = document.createElement("canvas"); this.cv.width = 960; this.cv.height = 540;
+    this.ctx = this.cv.getContext("2d", { willReadFrequently: true });
+  }
+  /** -> {canvas,data,w,h, endRound?} */
+  next() {
+    let endRound = false;
+    while (!this.queue.length && !this.done) {
+      const { value: a, done } = this.gen.next();
+      if (done) { this.done = true; break; }
+      if (a[0] === "start") { this.truth.startRound(a[1]); this.queue.push({ cards: [...a[1]], n: this.F + 8 }); }
+      else if (a[0] === "move") {
+        const [, p, c, taken] = a; this.truth.play(c, taken, p);
+        const now = [...this.table.cards.keys(), c]; this.queue.push({ cards: now, n: this.F, hand: c });
+        if (taken.length) this.queue.push({ cards: now.filter(x => x !== c && !taken.includes(x)), n: this.F });
+      } else { this.truth.endRound(); this.queue.push({ cards: [], n: 18, end: true }); }
+    }
+    const step = this.queue[0];
+    if (step) {
+      if (step.end && !step.started) endRound = true;
+      step.started = true;
+      this.table.set(step.cards);
+      const hand = step.hand && step.n > this.F * 0.7 ? step.hand : null;
+      this.table.draw(this.ctx, hand, this.rng.uniform(-0.05, 0.05));
+      if (--step.n <= 0) this.queue.shift();
+    }
+    return { canvas: this.cv, data: this.ctx.getImageData(0, 0, 960, 540).data, w: 960, h: 540, endRound };
+  }
+}
+
+const play = {
+  cv: $("playCanvas"),
+  start(mode) {
+    if (mode === "camera" && App.deck.size < 40) {
+      if (!App.deck.size) { toast("First teach it your deck (step 1) — 3 minutes."); show("teach"); return; }
+      toast(`${40 - App.deck.size} cards not taught yet: they won't be recognized.`);
+    }
+    $("log").innerHTML = "";
+    App.session = new Session(mode);
+    $("playEmpty").hidden = true; $("playPill").hidden = false;
+    this.say({ tn: "Ahla w sahla! Ferrech 4 kwaret 3al tawla.", en: "Welcome! Deal 4 cards on the table." }, 5000);
+    this.updateBoard();
+  },
+  stop() {
+    if (!App.session) return;
+    App.session.running = false; App.session = null;
+    $("playEmpty").hidden = false; $("playPill").hidden = true;
+  },
+  step() {
+    const s = App.session; if (!s || !s.running) return;
+    let fr;
+    if (s.mode === "demo") {
+      fr = s.demo.next();
+      if (fr.endRound) this.handle(s.referee.endRound(s.tracker.voted()), s), s.tracker.reset();
+    } else {
+      if (!camReady()) return;
+      fr = grabCamera();
+    }
+    const reader = s.mode === "demo" ? s.reader : cameraReader();
+    const r = reader.read(fr.canvas, fr.data, fr.w, fr.h, s.game.captured);
+    const state = s.tracker.update(r.dets.map(d => d.card));
+    if (state) this.handle(s.referee.onState(state), s);
+    // draw
+    const ctx = this.cv.getContext("2d"); fitCanvas(this.cv, fr.w, fr.h); ctx.drawImage(fr.canvas, 0, 0);
+    const lw = Math.max(2, fr.w / 400), fs = Math.round(Math.max(12, fr.w / 70));
+    for (const d of r.dets) {
+      const col = d.card === s.referee.pending ? COLORS.pending : is7aya(d.card) ? COLORS.gold : COLORS.green;
+      poly(ctx, d.quad, col, lw * 1.5); const [x, y] = topOf(d.quad); tag(ctx, pretty(d.card), x, y, col, "#111", fs);
+    }
+    for (const u of r.unknown) poly(ctx, u.quad, COLORS.red, lw);
+    s.frames++;
+    const now = performance.now(); s.fps = 0.9 * s.fps + 0.1 * (1000 / Math.max(1, now - (s.last || now))); s.last = now;
+    $("playPill").textContent = `${s.mode === "demo" ? "DEMO · simulated table, real vision" : "LIVE"} · ${r.dets.length} cards · ${s.fps.toFixed(0)} fps`;
+    if (s.mode === "demo" && s.demo.done && !s.finished) {
+      s.finished = true;
+      window.__result = { referee: s.game.scores, truth: s.demo.truth.scores, rounds: s.game.roundNo, over: s.game.over };
+      if (!TEST) setTimeout(() => this.stop(), 4000);
+    }
+  },
+  handle(events, s) {
+    if (!events.length) return;
+    const g = s.game;
+    if (TEST) (window.__ev ||= []).push(...events.map(e => `[${e.kind}] ` + evStr(e, g.names)));
+    for (const e of events) {
+      if (e.kind === "info" && !e.detail) continue;
+      const li = document.createElement("li");
+      const k = document.createElement("span"); k.className = "k " + (e.kind === "7aya" ? "seven" : e.kind); k.textContent = e.kind.replace("_", " ");
+      const t = document.createElement("span");
+      if (e.kind === "round_end") {
+        const b = e.data.breakdown, part = i => `${g.teamName(i)}: ${["karta", "dinari", "7aya", "bermila"].filter(x => b[i][x]).join(", ") || "—"}${b[i].chkobba ? `, chkobba×${b[i].chkobba}` : ""} (+${b[i].total})`;
+        t.textContent = `${part(0)} · ${part(1)}`;
+      } else t.textContent = evStr(e, g.names);
+      li.append(k, t); $("log").prepend(li);
+    }
+    while ($("log").children.length > 40) $("log").lastChild.remove();
+    const line = s.comm.react(events); if (line) this.say(line);
+    const fl = Commentator.flash(events);
+    if (fl) { $("flashText").textContent = fl; const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
+    this.updateBoard();
+  },
+  say(line, ms = 4500) {
+    $("bannerTn").textContent = line.tn; $("bannerEn").textContent = line.en; $("banner").classList.remove("hide");
+    clearTimeout(this.bt); this.bt = setTimeout(() => $("banner").classList.add("hide"), ms);
+    if ($("optVoice").checked && window.speechSynthesis) {
+      const u = new SpeechSynthesisUtterance(line.tn); u.lang = "fr-FR"; u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u);
+    }
+  },
+  updateBoard() {
+    const s = App.session; const g = s ? s.game : null;
+    for (const t of [0, 1]) {
+      $("pts" + t).textContent = g ? g.scores[t] : 0;
+      $("meta" + t).textContent = g && g.roundActive ? `${g.piles[t].length} cards · chkobba ×${g.chkobbas[t]}` : "—";
+      $("team" + t).classList.toggle("turn", !!(g && g.roundActive && g.teamOf(g.currentPlayer) === t));
+    }
+    $("roundInfo").textContent = !g ? "No round yet" : g.over ? "Game over" : g.roundActive ? `Round ${g.roundNo} · table: ${cardsStr(g.table)}` : "Deal 4 cards to start a round";
+  },
+  key(k) {
+    const s = App.session; if (!s) return;
+    if (k === "e") { this.handle(s.referee.endRound(s.tracker.voted()), s); s.tracker.reset(); }
+    if (k === "u" && s.game.undo()) { s.referee.reset(); s.referee.view = [...s.game.table]; this.say({ tn: "Haw rja3na.", en: "Undone." }, 1500); this.updateBoard(); }
+    if (k === "p") { s.game.currentPlayer = (s.game.currentPlayer + 1) % s.game.n; this.updateBoard(); }
+    if (k === "n") { s.game.roundActive = false; s.referee.reset(); this.handle(s.referee.onState(s.tracker.voted()), s); if (!s.game.roundActive) toast("Put exactly 4 cards on the table, then press N."); }
+  },
+};
+$("playCamBtn").onclick = async () => { if (App.stream || await startCamera()) play.start("camera"); };
+$("demoBtn").onclick = () => { $("playPill").textContent = "preparing the demo deck…"; setTimeout(() => play.start("demo"), 30); };
+$("btnStop").onclick = () => play.stop();
+$("btnEnd").onclick = () => play.key("e"); $("btnUndo").onclick = () => play.key("u");
+$("btnNext").onclick = () => play.key("p"); $("btnNew").onclick = () => play.key("n");
+for (const t of [0, 1]) $("name" + t).oninput = e => { store.set("name" + t, e.target.value); if (App.session) App.session.game.names[t] = e.target.value; };
+$("target").onchange = e => { if (App.session) App.session.game.target = +e.target.value; };
+$("optStrict").onchange = e => { if (App.session) App.session.game.strict = e.target.checked; };
+$("optVoice").onchange = e => store.set("voice", e.target.checked);
+
+// ---------------------------------------------------------------- TEACH
+const SUIT_NAME = { D: "Diamonds (dinari)", H: "Hearts", C: "Clubs", S: "Spades" };
+const RANK_NAME = { A: "Ace", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six", 7: "Seven", J: "Jack", Q: "Queen", K: "King" };
+const teach = {
+  cv: $("teachCanvas"), cur: null, running: false, reader: new CardReader(new Map()),
+  prevSig: null, stable: 0, waitSwap: false, empty: 0, lastSig: null,
+  enter() { this.renderGrid(); if (this.cur === null) this.pickNext(); this.renderPrompt(); },
+  pickNext(from = 0) {
+    const order = DECK.slice(from).concat(DECK.slice(0, from));
+    this.cur = order.find(c => !App.deck.has(c)) ?? null; this.renderPrompt(); this.renderGrid();
+  },
+  renderPrompt() {
+    const c = this.cur;
+    $("tCount").textContent = `${App.deck.size} / 40 cards`; $("tBar").style.width = `${App.deck.size / 40 * 100}%`;
+    if (!c) { $("tGlyph").textContent = "✓"; $("tGlyph").className = "glyph"; $("tName").textContent = "All 40 cards taught!"; $("tHint").textContent = "Next: step 2, Check"; $("tNext").textContent = ""; return; }
+    $("tGlyph").textContent = pretty(c); $("tGlyph").className = "glyph" + ("DH".includes(suitOf(c)) ? " red" : "");
+    $("tName").textContent = `${RANK_NAME[rankOf(c)]} of ${SUIT_NAME[suitOf(c)]}${is7aya(c) ? " — el 7aya!" : ""}`;
+    $("tNext").textContent = `now: ${pretty(c)}`;
+  },
+  renderGrid() {
+    const g = $("grid40"); if (!g.children.length) {
+      for (const c of DECK) {
+        const b = document.createElement("button"); b.className = "slot" + ("DH".includes(suitOf(c)) ? " red" : ""); b.dataset.card = c; b.title = pretty(c);
+        b.onclick = () => { this.cur = c; this.waitSwap = false; this.stable = 0; this.renderPrompt(); this.renderGrid(); };
+        g.appendChild(b);
+      }
+    }
+    for (const b of g.children) {
+      const c = b.dataset.card; b.classList.toggle("cur", c === this.cur);
+      if (App.deckImgs[c]) { if (!b.firstChild || b.firstChild.tagName !== "IMG" || b.firstChild.src !== App.deckImgs[c]) { b.innerHTML = ""; const im = new Image(); im.src = App.deckImgs[c]; b.appendChild(im); } }
+      else b.textContent = pretty(c);
+    }
+    $("tCount").textContent = `${App.deck.size} / 40 cards`; $("tBar").style.width = `${App.deck.size / 40 * 100}%`;
+  },
+  async start() {
+    if (!App.stream && !(await startCamera())) return;
+    this.running = true; $("teachEmpty").hidden = true; $("teachPrompt").hidden = false; this.enter();
+  },
+  lookAlike(warp) {      // stops the wizard from saving the same card twice under two names
+    if (!App.deck.size) return null;
+    const rk = cameraReader().matcher.ranked(warp);
+    if (!rk.length || rk[0][0] === this.cur || rk[0][1] < 0.96) return null;
+    return rk.length > 1 && rk[0][1] - rk[1][1] < 0.03 ? null : rk[0][0];
+  },
+  save(warp) {
+    const c = this.cur; if (!c) return;
+    saveDeckCard(c, warp); this.lastSig = signature(warp); this.waitSwap = true; this.stable = 0;
+    $("tSavedText").textContent = `Saved ${pretty(c)} ✓`; const s = $("tSaved"); s.classList.remove("go"); void s.offsetWidth; s.classList.add("go");
+    window.__teachCount = App.deck.size;
+    this.pickNext(DECK.indexOf(c) + 1);
+  },
+  step() {
+    if (!this.running || !camReady()) return;
+    const fr = grabCamera(); this.reader.cache = [];
+    const r = this.reader.read(fr.canvas, fr.data, fr.w, fr.h);
+    const ctx = this.cv.getContext("2d"); fitCanvas(this.cv, fr.w, fr.h); ctx.drawImage(fr.canvas, 0, 0);
+    const n = r.found.length; let hint = "";
+    this.empty = n ? 0 : this.empty + 1;
+    if (this.waitSwap && (this.empty >= 3 || (n === 1 && dot(signature(r.found[0].warp), this.lastSig) < 0.8))) this.waitSwap = false;
+    if (n === 1) {
+      const f = r.found[0], sig = signature(f.warp);
+      this.stable = this.prevSig && dot(sig, this.prevSig) > 0.95 ? this.stable + 1 : 0; this.prevSig = sig;
+      poly(ctx, f.quad, COLORS.green, Math.max(3, fr.w / 300));
+      if (this.dupWarn && dot(sig, this.dupWarn.sig) > 0.95) { hint = this.dupWarn.msg; this.stable = 0; }
+      else if (this.waitSwap) { this.dupWarn = null; hint = "Saved. Now swap in the next card"; this.stable = 0; }
+      else if (this.cur) {
+        hint = "Hold still…";
+        const cx = f.quad.reduce((s, p) => s + p[0], 0) / 4, cy = f.quad.reduce((s, p) => s + p[1], 0) / 4;
+        ctx.beginPath(); ctx.arc(cx, cy, fr.w / 25, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, this.stable / 10));
+        ctx.lineWidth = fr.w / 90; ctx.strokeStyle = COLORS.gold; ctx.stroke();
+        if (this.stable >= 10) {
+          const dup = this.lookAlike(f.warp);
+          if (dup) { this.dupWarn = { sig, msg: `That's ${pretty(dup)}, already taught. Show ${pretty(this.cur)} (or press Save now)` }; hint = this.dupWarn.msg; this.stable = 0; }
+          else this.save(f.warp);
+        }
+      }
+    } else {
+      this.stable = 0; this.prevSig = null;
+      for (const f of r.found) poly(ctx, f.quad, COLORS.orange, Math.max(3, fr.w / 300));
+      hint = !this.cur ? "" : n ? `${n} cards seen. Show ONE card at a time` : r.rejects.length ? r.rejects[0].reason : "No card found. Put it on the table under the camera";
+    }
+    for (const rj of r.rejects) { const [x0, y0, x1, y1] = rj.box; ctx.strokeStyle = COLORS.red; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); }
+    $("tHint").textContent = hint;
+    this.single = n === 1 ? r.found[0].warp : null;
+  },
+};
+$("teachStart").onclick = () => teach.start();
+$("tSave").onclick = () => { if (teach.single) teach.save(teach.single); else toast("Show exactly one card first."); };
+$("tSkip").onclick = () => teach.cur && teach.pickNext(DECK.indexOf(teach.cur) + 1);
+$("tBack").onclick = () => { const i = DECK.indexOf(teach.cur ?? DECK[0]); teach.cur = DECK[(i + 39) % 40]; teach.waitSwap = false; teach.renderPrompt(); teach.renderGrid(); };
+$("tClear").onclick = () => {
+  const b = $("tClear");
+  if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = "Sure? Click again"; setTimeout(() => { delete b.dataset.armed; b.textContent = "Clear deck"; }, 3000); return; }
+  delete b.dataset.armed; b.textContent = "Clear deck";
+  App.deck = new Map(); App.deckImgs = {}; App.deckVersion++; store.set("deck", {}); teach.cur = null; teach.pickNext(); teach.renderGrid();
+};
+$("tExport").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "chkoun-rbe7", version: 1, cards: App.deckImgs })], { type: "application/json" }));
+  a.download = "my-chkobba-deck.json"; a.click();
+};
+$("tImport").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const j = JSON.parse(await f.text()); await loadDeck(j.cards || j); store.set("deck", App.deckImgs); teach.pickNext(); toast(`Imported ${App.deck.size} cards.`); }
+  catch { toast("That file isn't a deck export."); }
+};
+
+// ---------------------------------------------------------------- CHECK
+const check = {
+  cv: $("checkCanvas"), running: false, photo: null,
+  enter() { this.syncThr(); },
+  async start() {
+    if (!App.deck.size) { toast("Teach your deck first (step 1)."); show("teach"); return; }
+    if (!App.stream && !(await startCamera())) return;
+    this.photo = null; this.running = true; $("checkEmpty").hidden = true;
+  },
+  async loadPhoto(file) {
+    if (!App.deck.size) { toast("Teach your deck first (step 1)."); show("teach"); return; }
+    const img = new Image(); img.src = URL.createObjectURL(file); await img.decode();
+    const w = Math.min(1600, img.naturalWidth), h = Math.round(img.naturalHeight * w / img.naturalWidth);
+    const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
+    this.photo = { canvas: c, data: x.getImageData(0, 0, w, h).data, w, h }; this.running = true; $("checkEmpty").hidden = true; this.dirty = true;
+  },
+  syncThr() { $("thrAuto").checked = FINDER.threshold == null; $("thr").disabled = FINDER.threshold == null; if (FINDER.threshold != null) $("thr").value = FINDER.threshold; },
+  step() {
+    if (!this.running) return;
+    let fr;
+    if (this.photo) { if (!this.dirty) return; this.dirty = false; fr = this.photo; }
+    else { if (!camReady()) return; fr = grabCamera(); }
+    const reader = cameraReader();
+    const r = reader.read(fr.canvas, fr.data, fr.w, fr.h, new Set(), { withMask: true });
+    const ctx = this.cv.getContext("2d"); fitCanvas(this.cv, fr.w, fr.h); ctx.drawImage(fr.canvas, 0, 0);
+    const lw = Math.max(3, fr.w / 300), fs = Math.round(Math.max(13, fr.w / 60));
+    let ok = 0, unsure = 0;
+    for (const f of r.found) {
+      const rk = f.ranked;
+      if (!rk.length) { poly(ctx, f.quad, COLORS.red, lw); const [x, y] = topOf(f.quad); tag(ctx, "?? not in your deck", x, y, COLORS.red, "#fff", fs); continue; }
+      const margin = rk[0][1] - (rk[1] ? rk[1][1] : 0), good = margin > 0.01 && rk[0][1] > 0.7;
+      good ? ok++ : unsure++;
+      const col = good ? COLORS.green : COLORS.orange;
+      poly(ctx, f.quad, col, lw);
+      const [x, y] = topOf(f.quad);
+      tag(ctx, `${pretty(rk[0][0])} ${rk[0][1].toFixed(2)}${good || !rk[1] ? "" : ` (or ${pretty(rk[1][0])}?)`}`, x, y, col, "#111", fs);
+    }
+    for (const rj of r.rejects) {
+      const [x0, y0, x1, y1] = rj.box; ctx.strokeStyle = COLORS.red; ctx.lineWidth = lw; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      tag(ctx, rj.reason, x0, y0 - 4, COLORS.red, "#fff", Math.round(fs * 0.8));
+    }
+    // mask thumbnail
+    const m = r.mask, tw = Math.round(fr.w / 5), th = Math.round(fr.h / 5);
+    const mc = document.createElement("canvas"); mc.width = m.w; mc.height = m.h; const mx = mc.getContext("2d"), id = mx.createImageData(m.w, m.h);
+    for (let i = 0; i < m.data.length; i++) { const v = m.data[i] ? 255 : 0; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
+    mx.putImageData(id, 0, 0); ctx.drawImage(mc, 10, fr.h - th - 10, tw, th); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.strokeRect(10, fr.h - th - 10, tw, th);
+    $("cOk").textContent = ok; $("cUnsure").textContent = unsure; $("cBad").textContent = r.rejects.length;
+    if (FINDER.threshold == null) $("thr").value = r.threshold;
+    window.__check = { ok, unsure, bad: r.rejects.length, cards: r.found.map(f => f.ranked[0] && f.ranked[0][0]) };
+  },
+};
+$("checkStart").onclick = () => check.start();
+$("checkPhoto").onchange = e => e.target.files[0] && check.loadPhoto(e.target.files[0]);
+$("thrAuto").onchange = e => { FINDER.threshold = e.target.checked ? null : +$("thr").value; store.set("threshold", FINDER.threshold); check.syncThr(); check.dirty = true; };
+$("thr").oninput = e => { FINDER.threshold = +e.target.value; store.set("threshold", FINDER.threshold); check.dirty = true; };
+
+// ---------------------------------------------------------------- main loop + keys
+function loop() {
+  try {
+    if (App.view === "play") play.step();
+    else if (App.view === "teach") teach.step();
+    else if (App.view === "check") check.step();
+  } catch (e) { console.error(e); }
+  requestAnimationFrame(loop);
+}
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  const k = e.key.toLowerCase();
+  if (App.view === "play" && "eupn".includes(k) && k.length === 1) { play.key(k); e.preventDefault(); }
+  if (App.view === "teach" && k === " ") { $("tSave").click(); e.preventDefault(); }
+});
+
+// ---------------------------------------------------------------- boot
+(async function boot() {
+  for (const t of [0, 1]) { const n = store.get("name" + t, null); if (n) $("name" + t).value = n; }
+  $("optVoice").checked = store.get("voice", false);
+  await loadDeck(store.get("deck", {}));
+  teach.pickNext();
+  $("playHint").textContent = App.deck.size >= 40 ? `Your deck is ready (${App.deck.size} cards).`
+    : App.deck.size ? `${App.deck.size}/40 cards taught. Finish teaching in step 1.` : "First time? Teach it your deck (step 1). It takes 3 minutes.";
+  if (TEST === "demo") {                    // headless test: run the demo as fast as possible
+    show("play"); play.start("demo");
+    const s = App.session; const maxRounds = +(params.get("rounds") || 99);
+    const tick = () => {
+      for (let i = 0; i < 40 && App.session; i++) { play.step(); if (s.game.roundNo >= maxRounds && !s.game.roundActive && !s.finished) { s.finished = true; window.__result = { referee: s.game.scores, truth: s.demo.truth.scores, rounds: s.game.roundNo, partial: true }; } }
+      if (!s.finished) setTimeout(tick, 0);
+    };
+    tick(); return;
+  }
+  if (TEST === "teach") { show("teach"); teach.start(); }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
